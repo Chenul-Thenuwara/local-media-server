@@ -1,10 +1,11 @@
 import { Request, Response } from 'express';
 import os from 'os';
+import mongoose from 'mongoose';
 import User from '../models/User';
 import Library from '../models/Library';
 import History from '../models/History';
 import Media from '../models/Media';
-import { getOwnerId } from '../utils/libraryAccess';
+import { getOwnerId, resolveOwnLibraryIds } from '../utils/libraryAccess';
 
 export const getSystemStats = async (req: Request, res: Response) => {
   try {
@@ -170,8 +171,21 @@ export const createUser = async (req: Request, res: Response) => {
       managedBy: managed ? getOwnerId(req.user) : undefined,
       pin: managed && pin ? String(pin) : undefined,
       role: role || 'viewer', // Use provided role or default to viewer
-      permissions: managed ? permissions : undefined
+      // Never store the request body's permissions as-is: library ids must be this account's
+      permissions: managed ? {
+        allowAdult: permissions?.allowAdult === true,
+        allowDelete: permissions?.allowDelete === true,
+        libraries: [],
+      } : undefined
     };
+
+    if (managed && permissions?.libraries !== undefined) {
+      const libraries = await resolveOwnLibraryIds(getOwnerId(req.user), permissions.libraries);
+      if (!libraries) {
+        return res.status(400).json({ message: 'Unknown library in permissions' });
+      }
+      userData.permissions.libraries = libraries;
+    }
 
     if (email) {
       userData.email = email;
@@ -274,3 +288,43 @@ export const updateUserRole = async (req: Request, res: Response) => {
   }
 };
 
+// Choose which libraries a managed profile can see. An empty list means all of
+// the owner's libraries (see getAccessibleLibraries). Admin profiles always see everything.
+export const updateUserLibraries = async (req: Request, res: Response) => {
+  try {
+    const { id } = req.params;
+    const { libraries } = req.body;
+
+    if (!mongoose.Types.ObjectId.isValid(String(id))) {
+      return res.status(404).json({ message: 'User not found' });
+    }
+
+    const userToUpdate = await User.findById(id);
+    if (!userToUpdate) {
+      return res.status(404).json({ message: 'User not found' });
+    }
+
+    // Same rule as role changes: only this account's managed profiles
+    const ownerId = getOwnerId(req.user);
+    if (userToUpdate.managedBy?.toString() !== ownerId) {
+      return res.status(403).json({ message: 'Not authorized to modify this user' });
+    }
+
+    const libraryIds = await resolveOwnLibraryIds(ownerId, libraries);
+    if (!libraryIds) {
+      return res.status(400).json({ message: 'libraries must be a list of this server\'s library ids' });
+    }
+
+    userToUpdate.permissions = {
+      allowAdult: userToUpdate.permissions?.allowAdult ?? false,
+      allowDelete: userToUpdate.permissions?.allowDelete ?? false,
+      libraries: libraryIds,
+    };
+    await userToUpdate.save();
+
+    res.json({ message: 'Library access updated', libraries: libraryIds.map(String) });
+  } catch (error) {
+    console.error('Update Libraries Error:', error);
+    res.status(500).json({ message: 'Error updating library access' });
+  }
+};
