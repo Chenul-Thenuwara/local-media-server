@@ -26,34 +26,67 @@ interface MediaCardProps {
   item: MediaItem;
 }
 
+// The login response doesn't include the watchlist, so `user.watchlist` in
+// localStorage is usually missing and every card showed "+" even for saved items.
+// Load it from the server once and share it between all cards on the page.
+let watchlistRequest: Promise<WatchlistEntry[]> | null = null;
+
+function loadWatchlist(): Promise<WatchlistEntry[]> {
+  try {
+    const user = JSON.parse(localStorage.getItem('user') || '{}');
+    if (Array.isArray(user.watchlist)) return Promise.resolve(user.watchlist);
+  } catch {
+    // fall through to the server
+  }
+  if (!watchlistRequest) {
+    watchlistRequest = api.get('/watchlist')
+      .then(res => {
+        const list: WatchlistEntry[] = res.data || [];
+        try {
+          const user = JSON.parse(localStorage.getItem('user') || '{}');
+          localStorage.setItem('user', JSON.stringify({ ...user, watchlist: list }));
+        } catch {
+          // ignore storage errors
+        }
+        return list;
+      })
+      .catch(() => [])
+      .finally(() => { watchlistRequest = null; });
+  }
+  return watchlistRequest;
+}
+
+const isInList = (list: WatchlistEntry[], item: MediaItem) =>
+  list.some(w =>
+    (item.tmdbId && Number(w.tmdbId) === Number(item.tmdbId)) ||
+    (!item.isTmdb && item._id && w.mediaId === item._id)
+  );
+
 export function MediaCard({ item }: MediaCardProps) {
   const navigate = useNavigate();
   const [inWatchlist, setInWatchlist] = useState(false);
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-    // Initial check from localStorage
-    try {
-      const userStr = localStorage.getItem('user');
-      if (userStr) {
-        const user = JSON.parse(userStr);
-        const exists = user.watchlist?.some((w: WatchlistEntry) =>
-          (item.tmdbId && w.tmdbId === item.tmdbId) ||
-          (item._id && w.mediaId === item._id)
-        );
-        setInWatchlist(!!exists);
-      }
-    } catch (e) {
-      console.error('Error checking watchlist status', e);
-    }
+    let cancelled = false;
+    const sync = () => {
+      loadWatchlist().then(list => {
+        if (!cancelled) setInWatchlist(isInList(list, item));
+      });
+    };
+    sync();
+    // Another card (or the Watchlist page) changed the list
+    window.addEventListener('watchlist-updated', sync);
+    return () => {
+      cancelled = true;
+      window.removeEventListener('watchlist-updated', sync);
+    };
   }, [item]);
 
   const toggleWatchlist = async (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
     e.nativeEvent.stopImmediatePropagation();
-
-    console.log('Watchlist toggle clicked');
 
     if (loading) return;
     setLoading(true);
@@ -68,11 +101,9 @@ export function MediaCard({ item }: MediaCardProps) {
       const user = JSON.parse(userStr);
 
       if (inWatchlist) {
-        // Remove
-        await api.delete(`/watchlist/${item.tmdbId || item._id}`);
-        user.watchlist = user.watchlist.filter((w: WatchlistEntry) =>
-          (item.tmdbId ? w.tmdbId !== item.tmdbId : w.mediaId !== item._id)
-        );
+        // Remove; the server returns the updated list
+        const res = await api.delete(`/watchlist/${item.tmdbId || item._id}`);
+        user.watchlist = res.data;
       } else {
         // Add
         const payload = {
@@ -89,11 +120,18 @@ export function MediaCard({ item }: MediaCardProps) {
       localStorage.setItem('user', JSON.stringify(user));
       setInWatchlist(!inWatchlist);
 
-      // Dispatch custom event for same-tab updates
+      // Same-tab listeners (other cards, the Watchlist page). A synthetic 'storage'
+      // event only reaches this tab anyway; real cross-tab events come from the browser.
       window.dispatchEvent(new Event('watchlist-updated'));
-      window.dispatchEvent(new Event('storage')); // Keep this for multi-tab
     } catch (err) {
-      console.error('Failed to toggle watchlist', err);
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const message = (err as any)?.response?.data?.message;
+      if (message === 'Item already in watchlist') {
+        // Our local state was stale: it is saved, so show it as saved
+        setInWatchlist(true);
+      } else {
+        console.error('Failed to toggle watchlist', err);
+      }
     } finally {
       setLoading(false);
     }

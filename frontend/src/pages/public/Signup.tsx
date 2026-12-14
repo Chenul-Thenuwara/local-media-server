@@ -46,7 +46,9 @@ export default function Signup() {
         localStorage.setItem('tunnelUrl', res.data.tunnelUrl);
       }
       
-      navigate('/home');
+      // Same path as login: picking a profile fills in the user's role and name,
+      // which the register response doesn't fully provide (no role from the Vercel function)
+      navigate('/profiles');
     } catch (err) {
       console.error(err);
       const authErr = err as AuthError;

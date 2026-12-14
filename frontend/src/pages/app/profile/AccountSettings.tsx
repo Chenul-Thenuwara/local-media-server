@@ -35,8 +35,9 @@ const AccountSettings = () => {
     try {
       const res = await api.get('/user/profile');
       setProfile(res.data);
-      setName(res.data.name);
-      setEmail(res.data.email);
+      setName(res.data.name || '');
+      // Managed profiles have no email; undefined would flip the input to uncontrolled
+      setEmail(res.data.email || '');
     } catch (err) {
       console.error(err);
       setMessage({ type: 'error', text: 'Failed to load profile' });
@@ -57,8 +58,8 @@ const AccountSettings = () => {
     try {
       const res = await api.put('/user/profile', { name, email });
       setProfile(res.data);
-      setName(res.data.name);
-      setEmail(res.data.email);
+      setName(res.data.name || '');
+      setEmail(res.data.email || '');
       setMessage({ type: 'success', text: 'Profile updated successfully' });
 
       // Update local storage if needed (for header name display)

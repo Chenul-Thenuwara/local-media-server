@@ -1,15 +1,19 @@
+import mongoose from 'mongoose';
 import { Request, Response } from 'express';
 import fs from 'fs';
 import Media from '../models/Media';
-import Library from '../models/Library';
+import { canAccessLibrary } from '../utils/libraryAccess';
 import mime from 'mime-types';
 
 export const streamMedia = async (req: Request, res: Response): Promise<void> => {
   try {
     const { id } = req.params;
     const { range } = req.headers;
-    // @ts-ignore
-    const user = req.user;
+
+    if (!mongoose.isValidObjectId(id)) {
+      res.status(404).json({ message: 'Media not found' });
+      return;
+    }
 
     const media = await Media.findById(id);
     if (!media) {
@@ -17,14 +21,11 @@ export const streamMedia = async (req: Request, res: Response): Promise<void> =>
       return;
     }
 
-    // Check authorization: user must have access to the library
-    if (user && user.role !== 'admin') {
-      const library = await Library.findById(media.libraryId);
-      const userId = user.id || user._id;
-      if (!library || library.userId.toString() !== userId.toString()) {
-        res.status(403).json({ message: 'Not authorized to stream this media' });
-        return;
-      }
+    // The user must be able to see the media's library. Managed profiles get the
+    // owner's libraries; an admin role does not grant access to other accounts' media.
+    if (!(await canAccessLibrary(req.user, media.libraryId))) {
+      res.status(403).json({ message: 'Not authorized to stream this media' });
+      return;
     }
 
     const videoPath = media.path;
@@ -43,11 +44,19 @@ export const streamMedia = async (req: Request, res: Response): Promise<void> =>
     if (range) {
       // Parse Range Header: bytes=32324-
       const parts = range.replace(/bytes=/, '').split('-');
-      const start = parseInt(parts[0], 10);
-      const end = parts[1] ? parseInt(parts[1], 10) : videoSize - 1;
+      let start = parseInt(parts[0], 10);
+      let end = parts[1] ? parseInt(parts[1], 10) : videoSize - 1;
+
+      // Suffix range "bytes=-500" means the last 500 bytes
+      if (isNaN(start) && !isNaN(end)) {
+        start = Math.max(videoSize - end, 0);
+        end = videoSize - 1;
+      }
+      // A range that runs past the end is served up to the last byte (RFC 9110)
+      if (end >= videoSize) end = videoSize - 1;
 
       // Validate range
-      if (isNaN(start) || start >= videoSize || end >= videoSize || start > end) {
+      if (isNaN(start) || isNaN(end) || start >= videoSize || start > end) {
         res.status(416).set('Content-Range', `bytes */${videoSize}`).end();
         return;
       }

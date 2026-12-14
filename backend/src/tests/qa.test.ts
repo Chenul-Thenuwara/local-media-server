@@ -183,9 +183,7 @@ describe('Comprehensive End-to-End QA Test Suite', () => {
     });
 
     it('QA-MEDIA-02: Returns 404 when requesting non-existent media by ID', async () => {
-      jest.spyOn(Media, 'findById').mockReturnValue({
-        populate: jest.fn().mockResolvedValue(null),
-      } as any);
+      jest.spyOn(Media, 'findById').mockResolvedValue(null);
 
       const res = await request(app)
         .get('/api/media/507f1f77bcf86cd799439099')
@@ -280,6 +278,7 @@ describe('Comprehensive End-to-End QA Test Suite', () => {
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           title: 'Inception',
+          tmdbId: 27205,
           mediaType: 'movie',
           progress: 75,
         });
@@ -304,16 +303,59 @@ describe('Comprehensive End-to-End QA Test Suite', () => {
       }
     });
 
-    it('QA-STREAM-01: Streams full video file with HTTP 200 when no Range header is sent', async () => {
+    const STREAM_MEDIA_ID = '507f1f77bcf86cd799439055';
+    const STREAM_LIBRARY_ID = '507f1f77bcf86cd799439066';
+
+    // Media in a library owned by the admin user, so the access check passes
+    const mockOwnedStreamMedia = () => {
       jest.spyOn(Media, 'findById').mockResolvedValue({
-        _id: 'sample_media_id',
+        _id: STREAM_MEDIA_ID,
+        libraryId: STREAM_LIBRARY_ID,
         path: tempTestVideo,
-        mimeType: 'video/mp4',
-        type: 'video',
+        type: 'movie',
       } as any);
+      jest.spyOn(Library, 'find').mockResolvedValue([
+        { _id: STREAM_LIBRARY_ID, userId: mockAdminUser.id },
+      ] as any);
+    };
+
+    it('QA-STREAM-03: Refuses to stream media from a library the user cannot access (403)', async () => {
+      jest.spyOn(Media, 'findById').mockResolvedValue({
+        _id: STREAM_MEDIA_ID,
+        libraryId: '507f1f77bcf86cd7994390ff',
+        path: tempTestVideo,
+        type: 'movie',
+      } as any);
+      // The admin's own libraries don't include the media's library (another account's)
+      jest.spyOn(Library, 'find').mockResolvedValue([
+        { _id: STREAM_LIBRARY_ID, userId: mockAdminUser.id },
+      ] as any);
 
       const res = await request(app)
-        .get('/api/stream/sample_media_id')
+        .get(`/api/stream/${STREAM_MEDIA_ID}`)
+        .set('Authorization', `Bearer ${adminToken}`);
+
+      expect(res.status).toBe(403);
+    });
+
+    it('QA-STREAM-04: Serves a suffix range (bytes=-5) as the last bytes of the file', async () => {
+      mockOwnedStreamMedia();
+
+      const res = await request(app)
+        .get(`/api/stream/${STREAM_MEDIA_ID}`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .set('Range', 'bytes=-5');
+
+      const size = dummyVideoBuffer.length;
+      expect(res.status).toBe(206);
+      expect(res.headers['content-range']).toBe(`bytes ${size - 5}-${size - 1}/${size}`);
+    });
+
+    it('QA-STREAM-01: Streams full video file with HTTP 200 when no Range header is sent', async () => {
+      mockOwnedStreamMedia();
+
+      const res = await request(app)
+        .get(`/api/stream/${STREAM_MEDIA_ID}`)
         .set('Authorization', `Bearer ${adminToken}`);
 
       expect(res.status).toBe(200);
@@ -322,15 +364,10 @@ describe('Comprehensive End-to-End QA Test Suite', () => {
     });
 
     it('QA-STREAM-02: Streams partial content with HTTP 206 and Content-Range for Range request', async () => {
-      jest.spyOn(Media, 'findById').mockResolvedValue({
-        _id: 'sample_media_id',
-        path: tempTestVideo,
-        mimeType: 'video/mp4',
-        type: 'video',
-      } as any);
+      mockOwnedStreamMedia();
 
       const res = await request(app)
-        .get('/api/stream/sample_media_id')
+        .get(`/api/stream/${STREAM_MEDIA_ID}`)
         .set('Authorization', `Bearer ${adminToken}`)
         .set('Range', 'bytes=0-9');
 

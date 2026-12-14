@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Search as SearchIcon, Film, Loader2 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -42,9 +42,12 @@ interface RawSearchItem {
   type?: string;
   filename?: string;
   release_date?: string;
+  releaseDate?: string;
   first_air_date?: string;
   vote_average?: number;
+  rating?: number;
   genre_ids?: number[];
+  genreIds?: number[];
 }
 
 export default function Search() {
@@ -137,31 +140,42 @@ export default function Search() {
 
       const queryString = params.toString();
 
-      const localReq = api.get(`/search?${queryString}`);
-      const globalReq = api.get(`/tmdb/search?${queryString}`);
+      // allSettled: if one source is down (e.g. TMDB without an API key), still show the other
+      const [localRes, globalRes] = await Promise.allSettled([
+        api.get(`/search?${queryString}`),
+        api.get(`/tmdb/search?${queryString}`),
+      ]);
+      const localData: RawSearchItem[] = localRes.status === 'fulfilled' ? localRes.value.data : [];
+      const globalData: RawSearchItem[] = globalRes.status === 'fulfilled' ? globalRes.value.data : [];
 
-      const [localRes, globalRes] = await Promise.all([localReq, globalReq]);
+      // Local media types are 'movie' | 'tv' | 'music' | 'photo'; only movies and shows belong here
+      const toVideoType = (t?: string): 'movie' | 'tv' | null =>
+        t === 'movie' || t === 'movies' ? 'movie' : t === 'tv' ? 'tv' : null;
 
-      const localNormalized: SearchResult[] = localRes.data.map((item: RawSearchItem) => ({
+      const localNormalized: SearchResult[] = localData
+        .filter((item: RawSearchItem) => toVideoType(item.type) !== null)
+        .map((item: RawSearchItem) => ({
         ...item,
         _id: item._id || '',
         posterPath: item.poster_path || item.posterPath,
         backdropPath: item.backdrop_path || item.backdropPath,
-        mediaType: (item.type === 'movies' ? 'movie' : 'tv') as 'movie' | 'tv',
+        mediaType: toVideoType(item.type)!,
         filename: item.filename || item.title || 'Unknown',
-        type: (item.type === 'movies' ? 'movie' : 'tv') as 'movie' | 'tv',
+        type: toVideoType(item.type)!,
         title: item.title || item.name || '',
-        releaseDate: item.release_date || item.first_air_date,
+        // Local records use camelCase releaseDate
+        releaseDate: item.releaseDate || item.release_date || item.first_air_date,
         rating: item.vote_average,
         genreIds: item.genre_ids || [] // Local items likely missing this
       }));
 
       const libraryTmdbIds = new Set(localNormalized.map((i) => i.tmdbId));
-      const globalNormalized: SearchResult[] = globalRes.data
+      const globalNormalized: SearchResult[] = globalData
         .filter((item: RawSearchItem) => !libraryTmdbIds.has(item.tmdbId))
         .map((item: RawSearchItem) => ({
           ...item,
-          _id: (item.id || 0).toString(),
+          // Backend results carry _id/tmdbId (not TMDB's raw id); "0" for all made keys collide
+          _id: item._id || String(item.tmdbId ?? item.id ?? ''),
           posterPath: item.posterPath || item.poster_path, // Ensure camelCase
           backdropPath: item.backdropPath || item.backdrop_path,
           mediaType: (item.mediaType as 'movie' | 'tv') || 'movie',
@@ -169,9 +183,9 @@ export default function Search() {
           isTmdb: true,
           type: (item.mediaType as 'movie' | 'tv') || 'movie',
           title: item.title || item.name || '',
-          releaseDate: item.release_date || item.first_air_date,
-          rating: item.vote_average,
-          genreIds: item.genre_ids || []
+          releaseDate: item.releaseDate || item.release_date || item.first_air_date,
+          rating: item.rating ?? item.vote_average,
+          genreIds: item.genreIds || item.genre_ids || []
         }));
 
       setResults(localNormalized);
@@ -184,12 +198,16 @@ export default function Search() {
     }
   }, [setSearchParams, type, genre, year, rating, orderBy]);
 
+  // Run the search from the URL once on arrival (from Home's "View all" / Enter).
+  // hasSearched starts true when ?q= is set, so it can't gate this, and re-running on
+  // every keystroke (which resets hasSearched) would search the old URL query.
+  const initialSearchDone = useRef(false);
   useEffect(() => {
-    // Initial search if query param exists
-    if (initialQuery && !hasSearched) {
+    if (initialQuery && !initialSearchDone.current) {
+      initialSearchDone.current = true;
       handleSearch(initialQuery);
     }
-  }, [initialQuery, hasSearched, handleSearch]);
+  }, [initialQuery, handleSearch]);
 
   const onSearchClick = () => {
     handleSearch(query);

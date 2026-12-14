@@ -31,8 +31,20 @@ router.get('/login', (req: Request, res: Response) => {
     return res.status(400).json({ error: 'LMS token required' });
   }
 
-  // Encode LMS JWT into state so callback can identify the user
-  const state = Buffer.from(JSON.stringify({ t: lmsToken })).toString('base64url');
+  // Identify the user now, then put a short-lived token holding only the user id
+  // into the OAuth state. The state travels through Spotify and the browser URL,
+  // so it must not be the user's long-lived login token.
+  const jwtSecret = process.env.JWT_SECRET || 'dev_jwt_secret_change_in_production';
+  let userId: string | undefined;
+  try {
+    userId = getUserIdFromPayload(jwt.verify(lmsToken, jwtSecret));
+  } catch {
+    return res.status(401).json({ error: 'Invalid or expired token' });
+  }
+  if (!userId) return res.status(401).json({ error: 'Invalid token' });
+
+  const stateToken = jwt.sign({ id: userId }, jwtSecret, { expiresIn: '10m' });
+  const state = Buffer.from(JSON.stringify({ t: stateToken })).toString('base64url');
 
   const params = new URLSearchParams({
     response_type: 'code',

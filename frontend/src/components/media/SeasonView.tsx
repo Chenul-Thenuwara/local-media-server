@@ -49,10 +49,12 @@ function parseEpisodeCode(filename: string): { season: number; episode: number }
 export function SeasonView({ tmdbId, seasons, localEpisodes = [], onSeasonSelect, onPlayEpisode }: SeasonViewProps) {
   const sortedSeasons = [...seasons].sort((a, b) => a.season_number - b.season_number);
 
+  // Skip "Specials" (season 0) when there are real seasons. `?? 1`, not `|| 1`:
+  // a show whose only season is 0 must still select season 0.
   const [selectedSeason, setSelectedSeason] = useState<number>(
     sortedSeasons.length > 0 && sortedSeasons[0].season_number === 0 && sortedSeasons.length > 1
       ? sortedSeasons[1].season_number
-      : sortedSeasons[0]?.season_number || 1
+      : sortedSeasons[0]?.season_number ?? 1
   );
 
   const [episodes, setEpisodes] = useState<Episode[]>([]);
@@ -65,18 +67,23 @@ export function SeasonView({ tmdbId, seasons, localEpisodes = [], onSeasonSelect
 
   useEffect(() => {
     if (!tmdbId) return;
+    // Clicking through seasons quickly must not let a slow, older response win
+    let cancelled = false;
     const fetchEpisodes = async () => {
       setLoading(true);
       try {
         const res = await api.get(`/tmdb/tv/${tmdbId}/season/${selectedSeason}`);
-        setEpisodes(res.data.episodes || []);
+        if (!cancelled) setEpisodes(res.data.episodes || []);
       } catch (error) {
         console.error('Failed to fetch episodes', error);
+        // Don't leave the previous season's episodes on screen under the new season's tab
+        if (!cancelled) setEpisodes([]);
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
     };
     fetchEpisodes();
+    return () => { cancelled = true; };
   }, [tmdbId, selectedSeason]);
 
   // Map local files by season+episode for O(1) lookup
@@ -196,7 +203,7 @@ export function SeasonView({ tmdbId, seasons, localEpisodes = [], onSeasonSelect
                               HDR
                             </span>
                           )}
-                          {episode.runtime && (
+                          {!!episode.runtime && (
                             <span className="text-xs text-gray-400 flex items-center gap-1">
                               <Clock size={11} /> {episode.runtime}m
                             </span>

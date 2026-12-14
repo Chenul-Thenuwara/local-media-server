@@ -56,7 +56,8 @@ const ProfileSelection = () => {
     // Current User Check (If I am already this user, just go home)
     try {
       const currentUser = JSON.parse(localStorage.getItem('user') || '{}');
-      if (currentUser.id === profile.id) {
+      // The local backend stores the user as { _id }, Vercel/switch-profile as { id }
+      if ((currentUser.id || currentUser._id) === profile.id) {
         navigate('/home');
         return;
       }
@@ -103,10 +104,17 @@ const ProfileSelection = () => {
       const msg = err.response?.data?.message || 'Failed to switch profile';
       setError(msg);
 
-      // Handle backend demands
+      // Handle backend demands. Open the dialog too: a switch started straight from a
+      // profile click has no dialog yet, and the error would otherwise show nowhere.
+      const target = profiles.find(p => p.id === profileId) || null;
       if (err.response?.data?.requirePassword) {
         setAuthMode('password');
         setInputValue('');
+        if (target) setSelectedProfile(target);
+      } else if (err.response?.data?.requirePin) {
+        setAuthMode('pin');
+        setInputValue('');
+        if (target) setSelectedProfile(target);
       }
 
       setSwitching(false);
@@ -121,6 +129,20 @@ const ProfileSelection = () => {
 
   if (loading) return <div className="min-h-screen bg-black flex items-center justify-center text-white">Loading profiles...</div>;
 
+  if (profiles.length === 0) {
+    return (
+      <div className="min-h-screen bg-black flex flex-col items-center justify-center gap-4 text-center p-8">
+        <p className="text-gray-300">Couldn't load profiles. Check your connection and try again.</p>
+        <button
+          onClick={() => window.location.reload()}
+          className="px-6 py-3 rounded-xl bg-apple-blue hover:bg-blue-600 text-white font-medium transition-colors"
+        >
+          Try again
+        </button>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-black flex flex-col items-center justify-center p-8 relative overflow-hidden">
       {/* Background Ambience */}
@@ -133,6 +155,11 @@ const ProfileSelection = () => {
       >
         <h1 className="text-4xl font-bold text-white mb-2">Who's Watching?</h1>
         <p className="text-gray-400 mb-12">Select your profile to continue</p>
+
+        {/* Errors from a switch made without the dialog open */}
+        {error && !selectedProfile && (
+          <p className="text-red-500 text-sm -mt-8 mb-8">{error}</p>
+        )}
 
         <div className="flex flex-wrap items-center justify-center gap-8">
           {profiles.map((profile) => (

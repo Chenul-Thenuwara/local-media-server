@@ -85,16 +85,48 @@ const getMediaInfo = (filePath: string): Promise<any> => {
   });
 };
 
+// Libraries with a scan in progress. Starting a second scan of the same library
+// (startup scan + "Refresh", or a double click) would race on the findOne/save
+// below and insert duplicate media records.
+const activeScans = new Set<string>();
+
+export const isScanning = (libraryId: string) => activeScans.has(String(libraryId));
+
 export const scanLibrary = async (libraryId: string, folderPath: string, type: string) => {
+  const scanKey = String(libraryId);
+  if (activeScans.has(scanKey)) {
+    console.log(`[Scanner] Scan already running for ${folderPath}, skipping`);
+    return;
+  }
+  activeScans.add(scanKey);
   console.log(`[Scanner] Scanning ${folderPath} (mode: ${type})...`);
 
   try {
     if (!fs.existsSync(folderPath)) {
+      // Drive unplugged or folder moved: keep the existing records rather than wiping them
       console.error(`[Scanner] Path does not exist: ${folderPath}`);
       return;
     }
 
+    // If the root itself can't be read, stop here: an empty file list would
+    // otherwise make the cleanup below delete the whole library
+    try {
+      await fs.promises.readdir(folderPath);
+    } catch (err: any) {
+      console.error(`[Scanner] Cannot read ${folderPath}: ${err?.code || err}`);
+      return;
+    }
+
     const files = await getFiles(folderPath);
+
+    // Remove records for files that are gone from disk, so they don't show up and fail to play
+    const onDisk = new Set(files);
+    const known = await Media.find({ libraryId }, '_id path');
+    const missing = known.filter(m => !onDisk.has(m.path)).map(m => m._id);
+    if (missing.length > 0) {
+      await Media.deleteMany({ _id: { $in: missing } });
+      console.log(`[Scanner] Removed ${missing.length} missing file(s) from ${folderPath}`);
+    }
 
     for (const file of files) {
       const filename = path.basename(file);
@@ -177,7 +209,9 @@ export const scanLibrary = async (libraryId: string, folderPath: string, type: s
       // ─── Handle VIDEO files ────────────────────────────────────────────
       // Use filename pattern as initial hint, TMDB decides the real type
       const filenameHint = detectVideoSubType(filename);
-      const mediaInfo = await getMediaInfo(file);
+      // ffprobe is slow: only probe new files, or existing ones still missing media info
+      const needsProbe = !exists || !exists.mediaInfo || !exists.mediaInfo.resolution;
+      const mediaInfo = needsProbe ? await getMediaInfo(file) : null;
 
       if (!exists) {
         // Always fetch metadata — TMDB will tell us if it's a movie or TV show
@@ -240,11 +274,21 @@ export const scanLibrary = async (libraryId: string, folderPath: string, type: s
     console.log(`[Scanner] Scan complete for ${folderPath}`);
   } catch (err) {
     console.error('[Scanner] Error:', err);
+  } finally {
+    activeScans.delete(scanKey);
   }
 };
 
 async function getFiles(dir: string): Promise<string[]> {
-  const dirents = await fs.promises.readdir(dir, { withFileTypes: true });
+  let dirents: fs.Dirent[];
+  try {
+    dirents = await fs.promises.readdir(dir, { withFileTypes: true });
+  } catch (err: any) {
+    // One unreadable folder (e.g. "System Volume Information" on a drive root,
+    // EPERM/EACCES) must not abort the scan of everything else
+    console.warn(`[Scanner] Skipping unreadable folder ${dir}: ${err?.code || err}`);
+    return [];
+  }
   const files = await Promise.all(dirents.map((dirent) => {
     const res = path.resolve(dir, dirent.name);
     return dirent.isDirectory() ? getFiles(res) : res;

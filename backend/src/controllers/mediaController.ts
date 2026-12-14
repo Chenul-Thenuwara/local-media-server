@@ -1,6 +1,7 @@
+import mongoose from 'mongoose';
 import { Request, Response } from 'express';
 import Media from '../models/Media';
-import Library from '../models/Library';
+import { getAccessibleLibraryIds, canAccessLibrary } from '../utils/libraryAccess';
 
 // Map library-style type names to media record type names
 const toMediaType = (t: string) => {
@@ -11,17 +12,10 @@ const toMediaType = (t: string) => {
 // Get recent media (limit 20)
 export const getRecentMedia = async (req: Request, res: Response): Promise<void> => {
   try {
-    // @ts-ignore
-    const userId = req.user.id;
     const { type } = req.query;
 
-    let libQuery: any = { userId };
-    if (process.env.DEVICE_ID) {
-      libQuery.deviceId = process.env.DEVICE_ID;
-    }
-
-    const libraries = await Library.find(libQuery);
-    const libraryIds = libraries.map(lib => lib._id);
+    // Includes the owner's libraries for managed profiles
+    const libraryIds = await getAccessibleLibraryIds(req.user);
 
     if (libraryIds.length === 0) {
       res.json([]);
@@ -66,18 +60,10 @@ export const getRecentMedia = async (req: Request, res: Response): Promise<void>
 // Get all media with filters
 export const getAllMedia = async (req: Request, res: Response): Promise<void> => {
   try {
-    // @ts-ignore
-    const userId = req.user.id;
     const { type, libraryId } = req.query;
 
-    // Find ALL user libraries (no type filter on library - auto libraries hold mixed content)
-    let libQuery: any = { userId };
-    if (process.env.DEVICE_ID) {
-      libQuery.deviceId = process.env.DEVICE_ID;
-    }
-
-    const libraries = await Library.find(libQuery);
-    let targetLibraryIds = libraries.map(lib => lib._id);
+    // All libraries this user can see (no type filter on library - auto libraries hold mixed content)
+    let targetLibraryIds = await getAccessibleLibraryIds(req.user);
 
     // If specific library requested, ensure it belongs to user
     if (libraryId) {
@@ -125,21 +111,21 @@ export const getAllMedia = async (req: Request, res: Response): Promise<void> =>
 export const getMediaById = async (req: Request, res: Response): Promise<void> => {
   try {
     const { id } = req.params;
-    // @ts-ignore
-    const userId = req.user.id;
+    if (!mongoose.isValidObjectId(id)) {
+      res.status(404).json({ message: 'Media not found' });
+      return;
+    }
 
-    // Find media and populate library to check ownership
-    const media = await Media.findById(id).populate('libraryId');
+    const media = await Media.findById(id);
 
     if (!media) {
       res.status(404).json({ message: 'Media not found' });
       return;
     }
 
-    // Check ownership
-    const library = media.libraryId as any;
-    if (library.userId.toString() !== userId) {
-      res.status(401).json({ message: 'Not authorized' });
+    // 403, not 401: the token is valid, the user just can't see this library
+    if (!(await canAccessLibrary(req.user, media.libraryId))) {
+      res.status(403).json({ message: 'Not authorized to view this media' });
       return;
     }
 
@@ -154,16 +140,12 @@ export const getMediaById = async (req: Request, res: Response): Promise<void> =
 export const getEpisodesByTmdbId = async (req: Request, res: Response): Promise<void> => {
   try {
     const { tmdbId } = req.params;
-    // @ts-ignore
-    const userId = req.user.id;
-
-    let libQuery: any = { userId };
-    if (process.env.DEVICE_ID) {
-      libQuery.deviceId = process.env.DEVICE_ID;
+    if (!/^\d+$/.test(String(tmdbId))) {
+      res.status(400).json({ message: 'Invalid TMDB id' });
+      return;
     }
 
-    const libraries = await Library.find(libQuery);
-    const libraryIds = libraries.map(lib => lib._id);
+    const libraryIds = await getAccessibleLibraryIds(req.user);
 
     if (libraryIds.length === 0) {
       res.json([]);

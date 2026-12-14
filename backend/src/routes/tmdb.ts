@@ -3,6 +3,14 @@ import axios from 'axios';
 
 const router = Router();
 
+// Ids are put straight into TMDB URL paths, so only accept numbers
+const numericParam = (req: any, res: any, next: any, value: string) => {
+  if (!/^\d+$/.test(value)) return res.status(400).json({ message: 'Invalid id' });
+  next();
+};
+router.param('id', numericParam);
+router.param('seasonNumber', numericParam);
+
 router.get('/trending', async (req, res) => {
   try {
     const apiKey = process.env.TMDB_API_KEY;
@@ -200,6 +208,7 @@ router.get('/search', async (req, res) => {
     if (orderBy === 'Oldest') sortBy = 'primary_release_date.asc'; // or first_air_date.asc for TV
     if (orderBy === 'Latest') sortBy = 'primary_release_date.desc';
     if (orderBy === 'Top Rated') sortBy = 'vote_average.desc';
+    const isTopRated = orderBy === 'Top Rated';
     // Note: Alphabetical sort is not directly supported well in discover without issues, often popularity is better default.
 
     const params: any = {
@@ -226,6 +235,10 @@ router.get('/search', async (req, res) => {
     if (rating && rating !== 'All') {
       params['vote_average.gte'] = rating;
       params['vote_count.gte'] = 50; // Basic quality filter to avoid 1-vote wonder 10s
+    }
+    // Sorting by rating alone puts obscure titles with a single 10/10 vote on top
+    if (isTopRated) {
+      params['vote_count.gte'] = Math.max(params['vote_count.gte'] || 0, 200);
     }
 
     const response = await axios.get(`https://api.themoviedb.org/3/discover/${targetType}`, { params });
