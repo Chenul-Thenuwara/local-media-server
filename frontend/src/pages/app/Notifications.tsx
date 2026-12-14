@@ -2,7 +2,7 @@ import { useEffect, useState, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
-  Bell, Film, Tv, Music, Disc3, Star, Calendar,
+  Bell, Clapperboard, MonitorPlay, Music, Disc3, Star, Calendar,
   RefreshCw, ExternalLink, Play, ChevronRight, Headphones, Radio, TrendingUp
 } from 'lucide-react';
 import api from '../../lib/api';
@@ -87,10 +87,9 @@ const StarBadge = ({ rating }: { rating: number }) => (
 const SectionHeader = ({ icon: Icon, title, subtitle, color, badge }: {
   icon: React.ElementType; title: string; subtitle: string; color: string; badge?: string;
 }) => (
-  <div className="flex items-center gap-4 mb-5">
-    <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${color} shrink-0`}>
-      <Icon size={20} />
-    </div>
+  <div className="flex items-center gap-3 mb-5">
+    {/* Icon on its own, coloured by the section (the bg-* part of `color` is no longer used) */}
+    <Icon size={24} strokeWidth={1.75} aria-hidden="true" className={`shrink-0 ${color.split(' ').filter(c => c.startsWith('text-')).join(' ')}`} />
     <div className="flex-1 min-w-0">
       <div className="flex items-center gap-2">
         <h2 className="text-lg font-bold text-white">{title}</h2>
@@ -149,7 +148,7 @@ const MediaCard = ({ item, onClick, index }: { item: MediaItem; onClick: () => v
     <div className="relative w-36 h-52 rounded-xl overflow-hidden mb-2 bg-white/5">
       {item.posterPath
         ? <img src={TMDB_IMG(item.posterPath)} alt={item.title} className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110" loading="lazy" />
-        : <div className="w-full h-full flex items-center justify-center text-gray-600"><Film size={32} /></div>
+        : <div className="w-full h-full flex items-center justify-center text-gray-600"><Clapperboard strokeWidth={1.5} size={32} /></div>
       }
       <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity flex items-end p-3">
         <div className="w-8 h-8 bg-white/20 backdrop-blur-md rounded-full flex items-center justify-center">
@@ -177,7 +176,7 @@ const ListCard = ({ item, onClick, index }: { item: MediaItem; onClick: () => vo
     <div className="w-14 h-20 rounded-lg overflow-hidden shrink-0 bg-white/5">
       {item.posterPath
         ? <img src={TMDB_IMG(item.posterPath, 'w154')} alt={item.title} className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500" loading="lazy" />
-        : <div className="w-full h-full flex items-center justify-center text-gray-600"><Film size={20} /></div>
+        : <div className="w-full h-full flex items-center justify-center text-gray-600"><Clapperboard strokeWidth={1.5} size={20} /></div>
       }
     </div>
     <div className="flex-1 min-w-0">
@@ -324,7 +323,7 @@ export default function Notifications() {
     }).catch(() => setMusicError(true)).finally(() => setAlbumsLoading(false));
 
     // Spotify Tracks (use existing /spotify/search)
-    api.get('/spotify/search?q=top+hits+2026&type=track&limit=10').then(res => {
+    api.get(`/spotify/search?q=top+hits+${new Date().getFullYear()}&type=track&limit=10`).then(res => {
       const items = res.data?.tracks?.items || [];
       setTracks(items);
     }).catch(() => {}).finally(() => setTracksLoading(false));
@@ -336,7 +335,7 @@ export default function Notifications() {
   }, [refreshKey]);
 
   const tabs = [
-    { id: 'movies' as const, label: 'Movies & TV', icon: Film },
+    { id: 'movies' as const, label: 'Movies & TV', icon: Clapperboard },
     { id: 'music' as const, label: 'Music', icon: Music },
   ];
 
@@ -352,9 +351,7 @@ export default function Notifications() {
         <div className="relative px-6 pt-8 pb-6 md:px-10 md:pt-10">
           <div className="flex items-start justify-between gap-4">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 bg-gradient-to-br from-purple-500 to-blue-600 rounded-2xl flex items-center justify-center shadow-lg shadow-purple-500/20">
-                <Bell size={20} fill="currentColor" />
-              </div>
+              <Bell size={28} strokeWidth={1.75} className="text-purple-400 shrink-0" aria-hidden="true" />
               <div>
                 <h1 className="text-2xl md:text-3xl font-bold text-white tracking-tight">What's New</h1>
                 <p className="text-xs text-gray-500">Updated live from TMDB &amp; Spotify</p>
@@ -395,7 +392,7 @@ export default function Notifications() {
 
               {/* Trending Movies */}
               <section>
-                <SectionHeader icon={Film} title="Trending Movies" subtitle="Most popular movies right now" color="bg-blue-500/15 text-blue-400" badge="Hot" />
+                <SectionHeader icon={Clapperboard} title="Trending Movies" subtitle="Most popular movies right now" color="bg-blue-500/15 text-blue-400" badge="Hot" />
                 {moviesError
                   ? <p className="text-gray-600 text-sm py-4">Could not load movies. Check your TMDB API key.</p>
                   : <HScroll>{moviesLoading
@@ -409,7 +406,7 @@ export default function Notifications() {
 
               {/* Trending TV */}
               <section>
-                <SectionHeader icon={Tv} title="Top Rated TV Shows" subtitle="Best TV shows by rating" color="bg-purple-500/15 text-purple-400" badge="Top Rated" />
+                <SectionHeader icon={MonitorPlay} title="Top Rated TV Shows" subtitle="Best TV shows by rating" color="bg-purple-500/15 text-purple-400" badge="Top Rated" />
                 {tvError
                   ? <p className="text-gray-600 text-sm py-4">Could not load TV data.</p>
                   : <HScroll>{tvLoading
@@ -445,7 +442,7 @@ export default function Notifications() {
                 </section>
 
                 <section>
-                  <SectionHeader icon={Tv} title="Latest TV Shows" subtitle="Newest TV series airing now" color="bg-indigo-500/15 text-indigo-400" />
+                  <SectionHeader icon={MonitorPlay} title="Latest TV Shows" subtitle="Newest TV series airing now" color="bg-indigo-500/15 text-indigo-400" />
                   <div className="space-y-2">
                     {tvLoading
                       ? Array.from({ length: 5 }).map((_, i) => (

@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
-import { Search, Play, Disc3, Mic2, Music2, Loader2, ArrowLeft, Clock, Library, Headphones, X } from 'lucide-react';
-import api from '../../../lib/api';
+import { Search, Play, Disc3, Mic2, Music2, Loader2, ArrowLeft, Clock, Library, Headphones, X, AlertCircle, ExternalLink } from 'lucide-react';
+import api, { getStreamUrl } from '../../../lib/api';
 import { usePlayer, type Track } from '../../../components/music/MiniPlayer';
 import { cn } from '../../../lib/utils';
 import { useSpotifyAuth } from '../../../hooks/useSpotifyAuth';
@@ -73,8 +73,6 @@ function LocalMusicTab() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [localQuery, setLocalQuery] = useState('');
-  const token = localStorage.getItem('token') || '';
-  const tunnelUrl = localStorage.getItem('tunnelUrl') || '';
 
   useEffect(() => {
     api.get('/media?type=music')
@@ -82,9 +80,6 @@ function LocalMusicTab() {
       .catch(() => setError('Failed to load local music library'))
       .finally(() => setLoading(false));
   }, []);
-
-  const getStreamUrl = (id: string) =>
-    `${tunnelUrl}/api/stream/${id}?token=${token}`;
 
   const toLocalTrack = (t: LocalTrack): Track => ({
     id: t._id,
@@ -119,7 +114,7 @@ function LocalMusicTab() {
 
   if (error) return (
     <div className="py-16 text-center">
-      <p className="text-red-400 text-sm">⚠️ {error}</p>
+      <p className="inline-flex items-center gap-2 text-red-400 text-sm"><AlertCircle size={16} className="shrink-0" /> {error}</p>
     </div>
   );
 
@@ -299,9 +294,9 @@ function AlbumDetail({ album, onBack }: { album: SpotifyAlbum; onBack: () => voi
                 href={album.external_urls.spotify}
                 target="_blank"
                 rel="noreferrer"
-                className="flex justify-center px-5 py-2.5 rounded-full border border-white/20 text-white text-sm font-medium hover:bg-white/10 transition-colors w-full sm:w-auto text-center"
+                className="flex items-center justify-center gap-2 px-5 py-2.5 rounded-full border border-white/20 text-white text-sm font-medium hover:bg-white/10 transition-colors w-full sm:w-auto text-center whitespace-nowrap"
               >
-                Open in Spotify ↗
+                Open in Spotify <ExternalLink size={14} aria-hidden="true" />
               </a>
             )}
           </div>
@@ -315,7 +310,7 @@ function AlbumDetail({ album, onBack }: { album: SpotifyAlbum; onBack: () => voi
         </div>
       ) : error ? (
         <div className="py-10 text-center">
-          <p className="text-red-400 text-sm">⚠️ {error}</p>
+          <p className="inline-flex items-center gap-2 text-red-400 text-sm"><AlertCircle size={16} className="shrink-0" /> {error}</p>
         </div>
       ) : (
         <div>
@@ -607,9 +602,7 @@ export default function Music() {
               >
                 <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
                   <div className="flex gap-4">
-                    <div className="w-12 h-12 rounded-2xl bg-green-400 flex items-center justify-center shadow-lg shadow-green-500/20 shrink-0">
-                      <Headphones size={24} className="text-black" />
-                    </div>
+                    <Headphones size={32} strokeWidth={1.75} className="text-green-400 shrink-0" aria-hidden="true" />
                     <div>
                       <h3 className="text-lg font-bold text-white">Full Playback with Spotify</h3>
                       <p className="text-gray-400 text-sm max-w-lg mt-0.5">
@@ -647,7 +640,7 @@ export default function Music() {
             {/* Search Error */}
             {searchError && (
               <div className="mb-4 p-3 bg-red-500/10 border border-red-500/20 rounded-xl text-center">
-                <p className="text-red-400 text-sm">⚠️ {searchError}</p>
+                <p className="inline-flex items-center gap-2 text-red-400 text-sm"><AlertCircle size={16} className="shrink-0" /> {searchError}</p>
               </div>
             )}
 
@@ -708,7 +701,7 @@ export default function Music() {
                   </div>
                 ) : releasesError ? (
                   <div className="py-10 text-center">
-                    <p className="text-red-400 text-sm font-medium">⚠️ Spotify Error</p>
+                    <p className="inline-flex items-center gap-2 text-red-400 text-sm font-medium"><AlertCircle size={16} className="shrink-0" /> Spotify Error</p>
                     <p className="text-gray-500 text-xs mt-1">{releasesError}</p>
                   </div>
                 ) : newReleases.length === 0 ? (

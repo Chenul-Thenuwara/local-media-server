@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import api from '../../../lib/api';
 import { MediaCard, type MediaItem } from '../../../components/media/MediaCard';
 import { MediaRow } from '../../../components/media/MediaRow';
-import { Film } from 'lucide-react';
+import { Clapperboard } from 'lucide-react';
 
 export default function Movies() {
   const [movies, setMovies] = useState<MediaItem[]>([]);
@@ -50,22 +50,19 @@ export default function Movies() {
   }
 
   return (
-    <div className="p-8 pb-20 overflow-y-auto h-full">
-      <div className="flex items-center gap-4 mb-8">
-        <div className="w-12 h-12 bg-gray-800 rounded-2xl flex items-center justify-center text-apple-blue shadow-lg">
-          <Film size={24} />
-        </div>
+    <div className="p-4 md:p-8 pb-20 overflow-y-auto h-full">
+      <div className="flex items-center gap-3 md:gap-4 mb-6 md:mb-8">
+        <Clapperboard size={32} strokeWidth={1.75} className="text-apple-blue shrink-0" aria-hidden="true" />
         <div>
-          <h1 className="text-3xl font-bold text-white tracking-tight">Movies</h1>
+          <h1 className="text-2xl md:text-3xl font-bold text-white tracking-tight">Movies</h1>
           <p className="text-gray-400 text-sm mt-1">{movies.length} title{movies.length !== 1 && 's'}</p>
         </div>
       </div>
 
       {movies.length === 0 ? (
         <div className="flex flex-col items-center justify-center h-[50vh] text-gray-500">
-          <Film size={48} className="mb-4 opacity-50" />
+          <Clapperboard size={48} strokeWidth={1.5} className="mb-4 opacity-50" aria-hidden="true" />
           <p className="text-lg">No movies found in your library.</p>
-          <p className="text-xs text-gray-600 mt-2">API Response was empty array.</p>
           <p className="text-sm mt-2">Add a folder containing movies to get started.</p>
         </div>
       ) : (

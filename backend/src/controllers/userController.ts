@@ -39,8 +39,17 @@ export const updateProfile = async (req: Request, res: Response): Promise<void> 
 
     const { name, email } = req.body;
 
-    if (name) user.name = name;
-    if (email) user.email = email; // Note: In a real app, email change might require re-verification
+    if (typeof name === 'string' && name.trim()) user.name = name.trim();
+    if (typeof email === 'string' && email.trim() && email.trim() !== user.email) {
+      const normalizedEmail = email.trim();
+      // Login looks users up by email, so two accounts with one address would clash
+      const taken = await User.findOne({ email: normalizedEmail, _id: { $ne: user._id } });
+      if (taken) {
+        res.status(400).json({ message: 'That email is already in use' });
+        return;
+      }
+      user.email = normalizedEmail; // Note: In a real app, email change might require re-verification
+    }
 
     const updatedUser = await user.save();
 
@@ -49,7 +58,6 @@ export const updateProfile = async (req: Request, res: Response): Promise<void> 
       name: updatedUser.name,
       email: updatedUser.email,
       role: updatedUser.role,
-      token: req.headers.authorization?.split(' ')[1] // Return generic or same token
     });
   } catch (error) {
     console.error('Update Profile Error:', error);
@@ -74,9 +82,15 @@ export const changePassword = async (req: Request, res: Response): Promise<void>
     // Verify current password
     // The User model should have a method to compare password, but we'll use bcrypt directly if needed or the model method if exported
     // Checking User model... it has comparePassword
+    if (typeof newPassword !== 'string' || newPassword.length < 6) {
+      res.status(400).json({ message: 'New password must be at least 6 characters' });
+      return;
+    }
+
     const isMatch = await user.comparePassword(currentPassword);
     if (!isMatch) {
-      res.status(401).json({ message: 'Incorrect current password' });
+      // 400, not 401: the session is fine, and the frontend treats 401 as "signed out"
+      res.status(400).json({ message: 'Incorrect current password' });
       return;
     }
 
@@ -95,7 +109,8 @@ export const changePassword = async (req: Request, res: Response): Promise<void>
 // @access  Private
 export const setPin = async (req: Request, res: Response): Promise<void> => {
   try {
-    const { pin } = req.body;
+    // Accept a number too (JSON clients may send 1234); bcrypt only hashes strings
+    const pin = req.body.pin === undefined || req.body.pin === null ? '' : String(req.body.pin);
     // @ts-ignore
     const user = await User.findById(req.user.id);
 

@@ -4,7 +4,9 @@ import react from '@vitejs/plugin-react'
 
 // https://vite.dev/config/
 export default defineConfig({
-  base: './',
+  // Absolute asset paths: with './' a reload on a nested route such as
+  // /media/tmdb/movie/123 requests /media/tmdb/movie/assets/*.js and shows a blank page
+  base: '/',
   plugins: [react()],
   server: {
     host: true,

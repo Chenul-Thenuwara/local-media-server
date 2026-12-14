@@ -87,7 +87,7 @@ export default function PersonDetail() {
 
       <div className="relative z-10 px-4 pt-24 lg:px-12 lg:pt-8 lg:pl-[calc(16rem+3rem)]">
         <Button variant="ghost" onClick={() => navigate(-1)} className="text-gray-300 hover:text-white mb-8">
-          <ArrowLeft className="mr-2" size={20} /> Back
+          <ArrowLeft size={20} /> Back
         </Button>
 
         <div className="flex flex-col lg:flex-row gap-8 lg:gap-12 mt-4">

@@ -1,32 +1,13 @@
 import { Request, Response } from 'express';
 import Library from '../models/Library';
 import { scanLibrary } from '../services/scannerService';
+import { getAccessibleLibraries, getOwnerId } from '../utils/libraryAccess';
+import { claimDevice } from '../services/deviceService';
 
 export const getLibraries = async (req: Request, res: Response): Promise<void> => {
   try {
-    // @ts-ignore
-    const user = req.user;
-
-    // Determine who owns the server
-    const ownerId = user.managedBy || user.id;
-
-    const deviceQuery = process.env.DEVICE_ID ? { deviceId: process.env.DEVICE_ID } : {};
-
-    // Fetch all libraries belonging to the owner on this specific device
-    const allLibraries = await Library.find({ userId: ownerId, ...deviceQuery });
-
-    // If Admin/Owner, return all
-    if (user.role === 'admin' || !user.managedBy) {
-      res.json(allLibraries);
-      return;
-    }
-
-    // If Managed User, Filter by Permissions
-    const allowedLibraryIds = user.permissions?.libraries?.map((id: any) => id.toString()) || [];
-
-    const visibleLibraries = allLibraries.filter(lib => allowedLibraryIds.includes(lib._id.toString()));
-
-    res.json(visibleLibraries);
+    // Owner's libraries on this device, filtered by permissions for managed profiles
+    res.json(await getAccessibleLibraries(req.user));
   } catch (error) {
     res.status(500).json({ message: 'Error fetching libraries' });
   }
@@ -35,8 +16,12 @@ export const getLibraries = async (req: Request, res: Response): Promise<void> =
 export const createLibrary = async (req: Request, res: Response): Promise<void> => {
   try {
     const { name, path, type } = req.body;
-    // @ts-ignore
-    const userId = req.user.id;
+    if (!name || !path) {
+      res.status(400).json({ message: 'Name and path are required' });
+      return;
+    }
+    // Libraries always belong to the owner account, even when a managed admin profile adds them
+    const userId = getOwnerId(req.user);
 
     // Check for duplicates
     const existing = await Library.findOne({ userId, path });
@@ -54,6 +39,8 @@ export const createLibrary = async (req: Request, res: Response): Promise<void> 
     });
 
     await newLibrary.save();
+    // The server holding this account's libraries is this account's device
+    await claimDevice(process.env.DEVICE_ID, userId).catch(() => { /* not critical */ });
 
     // Trigger async scan (don't await response)
     scanLibrary((newLibrary._id as unknown) as string, path, type);
@@ -67,8 +54,7 @@ export const createLibrary = async (req: Request, res: Response): Promise<void> 
 export const refreshLibrary = async (req: Request, res: Response): Promise<void> => {
   try {
     const { id } = req.params;
-    // @ts-ignore
-    const userId = req.user.id;
+    const userId = getOwnerId(req.user);
 
     const deviceQuery = process.env.DEVICE_ID ? { deviceId: process.env.DEVICE_ID } : {};
     const library = await Library.findOne({ _id: id, userId, ...deviceQuery });
@@ -84,5 +70,33 @@ export const refreshLibrary = async (req: Request, res: Response): Promise<void>
 
   } catch (error) {
     res.status(500).json({ message: 'Error refreshing library' });
+  }
+};
+
+export const deleteLibrary = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const { id } = req.params;
+    const ownerId = getOwnerId(req.user);
+
+    const library = await Library.findById(id);
+    if (!library) {
+      res.status(404).json({ message: 'Library not found' });
+      return;
+    }
+
+    // Admin role alone is not enough: the library must belong to this account
+    if (library.userId.toString() !== ownerId) {
+      res.status(403).json({ message: 'Not authorized to delete this library' });
+      return;
+    }
+
+    const Media = (await import('../models/Media')).default;
+    await Media.deleteMany({ libraryId: id });
+    await Library.findByIdAndDelete(id);
+
+    res.json({ message: 'Library and associated media deleted successfully' });
+  } catch (error) {
+    console.error('Error deleting library:', error);
+    res.status(500).json({ message: 'Error deleting library' });
   }
 };

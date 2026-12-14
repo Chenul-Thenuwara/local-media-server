@@ -4,6 +4,12 @@ import { getSpotifyToken, invalidateToken } from '../services/spotifyService';
 
 const router = Router();
 
+// Spotify ids are base62; they go straight into the API URL path
+router.param('id', (req, res, next, value: string) => {
+  if (!/^[A-Za-z0-9]{1,64}$/.test(value)) return res.status(400).json({ error: 'Invalid id' });
+  next();
+});
+
 // Search tracks, albums, or artists
 router.get('/search', async (req, res) => {
   try {

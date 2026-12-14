@@ -1,6 +1,6 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Search as SearchIcon, Film, Loader2 } from 'lucide-react';
+import { Search as SearchIcon, Clapperboard, Loader2, SlidersHorizontal, ChevronDown } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Input } from '../../components/ui/Input';
 import { MediaCard } from '../../components/media/MediaCard';
@@ -42,9 +42,12 @@ interface RawSearchItem {
   type?: string;
   filename?: string;
   release_date?: string;
+  releaseDate?: string;
   first_air_date?: string;
   vote_average?: number;
+  rating?: number;
   genre_ids?: number[];
+  genreIds?: number[];
 }
 
 export default function Search() {
@@ -64,6 +67,9 @@ export default function Search() {
   const [rating, setRating] = useState('All');
   const [year, setYear] = useState('All');
   const [orderBy, setOrderBy] = useState('Latest');
+  // Phones: filters fold away so results are visible without scrolling past five dropdowns
+  const [showFilters, setShowFilters] = useState(false);
+  const activeFilterCount = [type, genre, rating, year].filter(v => v !== 'All').length + (orderBy !== 'Latest' ? 1 : 0);
 
   // Filter Options
   const typeOptions = [
@@ -137,31 +143,42 @@ export default function Search() {
 
       const queryString = params.toString();
 
-      const localReq = api.get(`/search?${queryString}`);
-      const globalReq = api.get(`/tmdb/search?${queryString}`);
+      // allSettled: if one source is down (e.g. TMDB without an API key), still show the other
+      const [localRes, globalRes] = await Promise.allSettled([
+        api.get(`/search?${queryString}`),
+        api.get(`/tmdb/search?${queryString}`),
+      ]);
+      const localData: RawSearchItem[] = localRes.status === 'fulfilled' ? localRes.value.data : [];
+      const globalData: RawSearchItem[] = globalRes.status === 'fulfilled' ? globalRes.value.data : [];
 
-      const [localRes, globalRes] = await Promise.all([localReq, globalReq]);
+      // Local media types are 'movie' | 'tv' | 'music' | 'photo'; only movies and shows belong here
+      const toVideoType = (t?: string): 'movie' | 'tv' | null =>
+        t === 'movie' || t === 'movies' ? 'movie' : t === 'tv' ? 'tv' : null;
 
-      const localNormalized: SearchResult[] = localRes.data.map((item: RawSearchItem) => ({
+      const localNormalized: SearchResult[] = localData
+        .filter((item: RawSearchItem) => toVideoType(item.type) !== null)
+        .map((item: RawSearchItem) => ({
         ...item,
         _id: item._id || '',
         posterPath: item.poster_path || item.posterPath,
         backdropPath: item.backdrop_path || item.backdropPath,
-        mediaType: (item.type === 'movies' ? 'movie' : 'tv') as 'movie' | 'tv',
+        mediaType: toVideoType(item.type)!,
         filename: item.filename || item.title || 'Unknown',
-        type: (item.type === 'movies' ? 'movie' : 'tv') as 'movie' | 'tv',
+        type: toVideoType(item.type)!,
         title: item.title || item.name || '',
-        releaseDate: item.release_date || item.first_air_date,
+        // Local records use camelCase releaseDate
+        releaseDate: item.releaseDate || item.release_date || item.first_air_date,
         rating: item.vote_average,
-        genreIds: item.genre_ids || [] // Local items likely missing this
+        genreIds: item.genreIds || item.genre_ids || [] // stored by the scanner (rescan fills older files)
       }));
 
       const libraryTmdbIds = new Set(localNormalized.map((i) => i.tmdbId));
-      const globalNormalized: SearchResult[] = globalRes.data
+      const globalNormalized: SearchResult[] = globalData
         .filter((item: RawSearchItem) => !libraryTmdbIds.has(item.tmdbId))
         .map((item: RawSearchItem) => ({
           ...item,
-          _id: (item.id || 0).toString(),
+          // Backend results carry _id/tmdbId (not TMDB's raw id); "0" for all made keys collide
+          _id: item._id || String(item.tmdbId ?? item.id ?? ''),
           posterPath: item.posterPath || item.poster_path, // Ensure camelCase
           backdropPath: item.backdropPath || item.backdrop_path,
           mediaType: (item.mediaType as 'movie' | 'tv') || 'movie',
@@ -169,9 +186,9 @@ export default function Search() {
           isTmdb: true,
           type: (item.mediaType as 'movie' | 'tv') || 'movie',
           title: item.title || item.name || '',
-          releaseDate: item.release_date || item.first_air_date,
-          rating: item.vote_average,
-          genreIds: item.genre_ids || []
+          releaseDate: item.releaseDate || item.release_date || item.first_air_date,
+          rating: item.rating ?? item.vote_average,
+          genreIds: item.genreIds || item.genre_ids || []
         }));
 
       setResults(localNormalized);
@@ -184,12 +201,16 @@ export default function Search() {
     }
   }, [setSearchParams, type, genre, year, rating, orderBy]);
 
+  // Run the search from the URL once on arrival (from Home's "View all" / Enter).
+  // hasSearched starts true when ?q= is set, so it can't gate this, and re-running on
+  // every keystroke (which resets hasSearched) would search the old URL query.
+  const initialSearchDone = useRef(false);
   useEffect(() => {
-    // Initial search if query param exists
-    if (initialQuery && !hasSearched) {
+    if (initialQuery && !initialSearchDone.current) {
+      initialSearchDone.current = true;
       handleSearch(initialQuery);
     }
-  }, [initialQuery, hasSearched, handleSearch]);
+  }, [initialQuery, handleSearch]);
 
   const onSearchClick = () => {
     handleSearch(query);
@@ -265,15 +286,15 @@ export default function Search() {
         <TrendingBackground />
       </div>
 
-      <div className="relative z-10 p-4 pt-24 md:p-8 md:pt-12 max-w-7xl mx-auto">
-        <div className="max-w-4xl mx-auto mb-12">
+      <div className="relative z-10 p-4 pt-6 md:p-8 md:pt-12 max-w-7xl mx-auto">
+        <div className="max-w-4xl mx-auto mb-8 md:mb-12">
           {/* Header */}
-          <h1 className="text-3xl font-bold mb-6">Search Library & Global</h1>
+          <h1 className="text-2xl md:text-3xl font-bold mb-4 md:mb-6">Search Library & Global</h1>
 
           {/* Search Input */}
-          <div className="flex gap-4 mb-6">
+          <div className="flex gap-2 md:gap-4 mb-4 md:mb-6">
             <div className="relative group flex-1">
-              <SearchIcon className={cn("absolute left-4 top-1/2 -translate-y-1/2 transition-colors z-10", isError ? "text-red-500" : "text-gray-400 group-focus-within:text-apple-blue")} size={24} />
+              <SearchIcon className={cn("absolute left-4 top-1/2 -translate-y-1/2 transition-colors z-10 w-5 h-5 md:w-6 md:h-6", isError ? "text-red-500" : "text-gray-400 group-focus-within:text-apple-blue")} />
               <Input
                 value={query}
                 onChange={(e) => {
@@ -284,7 +305,7 @@ export default function Search() {
                 onKeyDown={onKeyDown}
                 placeholder={isError ? "Please enter a search term..." : "Search for movies, TV shows..."}
                 className={cn(
-                  "pl-12 py-6 text-lg bg-white/5 border-white/10 focus:border-apple-blue/50 rounded-2xl w-full transition-all",
+                  "pl-11 md:pl-12 py-4 md:py-6 text-base md:text-lg bg-white/5 border-white/10 focus:border-apple-blue/50 rounded-2xl w-full transition-all",
                   isError && "border-red-500/50 focus:border-red-500/50 placeholder:text-red-400/50"
                 )}
                 autoFocus
@@ -293,14 +314,30 @@ export default function Search() {
             <Button
               onClick={onSearchClick}
               disabled={loading}
-              className="h-auto px-8 py-4 text-lg bg-apple-blue hover:bg-apple-blue/90 rounded-2xl font-medium min-w-[120px]"
+              className="h-auto px-5 md:px-8 py-3 md:py-4 text-base md:text-lg bg-apple-blue hover:bg-apple-blue/90 rounded-2xl font-medium md:min-w-[120px]"
             >
-              {loading ? <Loader2 className="animate-spin mr-2" /> : 'Search'}
+              {loading ? <Loader2 className="animate-spin" /> : 'Search'}
             </Button>
           </div>
 
+          {/* Filters toggle (phones only) */}
+          <button
+            type="button"
+            onClick={() => setShowFilters(v => !v)}
+            aria-expanded={showFilters}
+            aria-controls="search-filters"
+            className="md:hidden flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white/5 border border-white/10 text-sm text-gray-300 mb-3"
+          >
+            <SlidersHorizontal size={16} />
+            Filters
+            {activeFilterCount > 0 && (
+              <span className="px-1.5 py-0.5 rounded-full bg-apple-blue text-white text-[10px] font-bold leading-none">{activeFilterCount}</span>
+            )}
+            <ChevronDown size={14} className={cn('transition-transform', showFilters && 'rotate-180')} />
+          </button>
+
           {/* Filters Row */}
-          <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
+          <div id="search-filters" className={cn("grid grid-cols-2 md:grid-cols-5 gap-3 md:gap-4", !showFilters && "hidden md:grid")}>
             <Select
               label="Type"
               options={typeOptions}
@@ -337,7 +374,7 @@ export default function Search() {
         <AnimatePresence mode="wait">
           {!hasSearched && !loading ? (
             <div className="text-center text-gray-500 py-32 opacity-50">
-              <Film size={64} className="mx-auto mb-6 opacity-20" />
+              <Clapperboard strokeWidth={1.5} size={64} className="mx-auto mb-6 opacity-20" />
               <p className="text-xl">
                 {query ? 'Press Enter or click Search to find results' : 'Start typing to search your collection and beyond'}
               </p>
@@ -351,7 +388,7 @@ export default function Search() {
                     <span className="w-2 h-8 bg-apple-blue rounded-full" />
                     In Your Library ({filteredLocal.length})
                   </h2>
-                  <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-6">
+                  <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3 sm:gap-6">
                     {filteredLocal.map((item) => (
                       <MediaCard key={item._id} item={item} />
                     ))}
@@ -366,7 +403,7 @@ export default function Search() {
                     <span className="w-2 h-8 bg-gray-700 rounded-full" />
                     Global Results (TMDB) ({filteredGlobal.length})
                   </h2>
-                  <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-6 opacity-80 hover:opacity-100 transition-opacity">
+                  <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3 sm:gap-6 opacity-80 hover:opacity-100 transition-opacity">
                     {filteredGlobal.map((item) => (
                       <MediaCard key={item._id} item={item} />
                     ))}

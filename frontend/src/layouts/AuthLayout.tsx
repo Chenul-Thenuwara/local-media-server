@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react';
 import { motion } from 'framer-motion';
 import { Link } from 'react-router-dom';
-import { Play } from 'lucide-react';
 import TrendingBackground from '../components/ui/TrendingBackground';
 
 interface AuthLayoutProps {
@@ -23,10 +22,8 @@ export default function AuthLayout({ children, title, subtitle }: AuthLayoutProp
         className="w-full max-w-[400px] z-10 relative"
       >
         <div className="text-center mb-8">
-          <Link to="/" className="inline-flex items-center gap-2 mb-6">
-            <div className="w-10 h-10 bg-apple-blue rounded-xl text-white flex items-center justify-center shadow-lg shadow-blue-500/20">
-              <Play size={20} fill="currentColor" />
-            </div>
+          <Link to="/" className="inline-flex items-center gap-2 mb-6" aria-label="Cineora home">
+            <img src="/logo.svg" alt="" aria-hidden="true" className="w-12 h-12" />
           </Link>
           <h1 className="text-3xl font-bold tracking-tight text-white mb-2">{title}</h1>
           <p className="text-gray-400">{subtitle}</p>

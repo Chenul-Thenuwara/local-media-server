@@ -1,21 +1,13 @@
 import { Request, Response } from 'express';
 import Media from '../models/Media';
+import { getAccessibleLibraryIds } from '../utils/libraryAccess';
 
 export const searchMedia = async (req: Request, res: Response) => {
   try {
     const { q, type } = req.query;
 
-    if ((!q || typeof q !== 'string') && !type) {
-      // If absolutely nothing is provided, return recent 50
-    }
-
-    // @ts-ignore
-    const userId = req.user.id;
-
-    // 1. Get user's libraries
-    // @ts-ignore
-    const libraries = await import('../models/Library').then(m => m.default.find({ userId }));
-    const libraryIds = libraries.map(lib => lib._id);
+    // 1. Libraries this user can see (owner's libraries for managed profiles)
+    const libraryIds = await getAccessibleLibraryIds(req.user);
 
     // 2. Search within those libraries
     const query: any = {
@@ -23,18 +15,20 @@ export const searchMedia = async (req: Request, res: Response) => {
     };
 
     if (q && typeof q === 'string') {
+      const safeQ = q.replace(/[-[\]{}()*+?.,\\^$|#\s]/g, '\\$&');
       query.$or = [
-        { title: { $regex: q, $options: 'i' } },
-        { original_title: { $regex: q, $options: 'i' } }
+        { title: { $regex: safeQ, $options: 'i' } },
+        { filename: { $regex: safeQ, $options: 'i' } }
       ];
     }
 
-    if (type && type !== 'all') {
-      query.type = type;
+    if (typeof type === 'string' && type !== 'all' && type !== 'All') {
+      query.type = type === 'movies' ? 'movie' : type;
     }
 
     const { year } = req.query;
-    if (year && typeof year === 'string' && year !== 'All') {
+    // Only a 4-digit year: anything else would be injected into the regex
+    if (typeof year === 'string' && /^\d{4}$/.test(year)) {
       // Local media stores releaseDate as string "YYYY-MM-DD"
       query.releaseDate = { $regex: `^${year}` };
     }

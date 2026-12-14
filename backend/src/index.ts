@@ -1,5 +1,8 @@
 import dotenv from 'dotenv';
 dotenv.config();
+// Keep recent server output for the admin Logs page (before anything logs)
+import { installLogCapture } from './utils/logBuffer';
+installLogCapture();
 
 import express, { Request, Response } from 'express';
 import cors from 'cors';
@@ -8,7 +11,10 @@ import path from 'path';
 import connectDB from './db';
 
 import routes from './routes';
-import tmdbRoutes from './routes/tmdb';
+import { installTmdbRetry } from './utils/tmdbRetry';
+import { claimByLibraries, startHeartbeat } from './services/deviceService';
+
+installTmdbRetry();
 
 
 const app = express();
@@ -45,6 +51,10 @@ connectDB().then(async () => {
       console.log(`[Discovery] Registered Device ${deviceId} at ${tunnelUrl}`);
     }
 
+    // Claim this server for the account whose libraries it holds, and keep it marked online
+    await claimByLibraries(process.env.DEVICE_ID).catch(() => { /* not critical */ });
+    startHeartbeat(process.env.DEVICE_ID);
+
     const deviceQuery = process.env.DEVICE_ID ? { deviceId } : {};
     const libraries = await Library.find(deviceQuery);
 
@@ -71,20 +81,28 @@ app.use(cors());
 app.use(express.json());
 
 app.use((req, res, next) => {
-  console.log(`[${new Date().toISOString()}] ${req.method} ${req.originalUrl} from ${req.headers.origin || 'unknown origin'}`);
+  // Stream URLs carry the login token as ?token=; never write it to the log
+  const safeUrl = req.originalUrl.replace(/([?&]token=)[^&]*/gi, '$1[redacted]');
+  console.log(`[${new Date().toISOString()}] ${req.method} ${safeUrl} from ${req.headers.origin || 'unknown origin'}`);
   next();
 });
 
 app.use('/api', routes);
-app.use('/api/tmdb', tmdbRoutes);
 
-app.get('/health', (req: Request, res: Response) => {
-  res.json({ status: 'ok', message: 'Server is running' });
+app.get(['/health', '/api/health'], (req: Request, res: Response) => {
+  res.json({
+    status: 'ok',
+    message: 'Server is running',
+    timestamp: new Date().toISOString(),
+    uptime: process.uptime(),
+  });
 });
 
 app.use(express.static(path.join(__dirname, '../../frontend/dist')));
+// SPA fallback: every non-API path is a client route. /media/:id is one of them
+// (the detail page), so it must not be excluded, or reloading a detail page 404s.
 app.use((req: Request, res: Response, next) => {
-  if (req.path.startsWith('/api/') || req.path.startsWith('/media/')) return next();
+  if (req.method !== 'GET' || req.path.startsWith('/api/')) return next();
   res.sendFile(path.join(__dirname, '../../frontend/dist/index.html'));
 });
 

@@ -1,15 +1,57 @@
-import { useState } from 'react';
-import { NavLink, Outlet } from 'react-router-dom';
+import { useState, useEffect } from 'react';
+import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Home, Compass, Search, Bookmark, Bell,
   Film, Tv, Music, Image,
-  Shield, User, LogOut, PanelLeftClose, History, Users, MessageSquare, type LucideIcon
+  Shield, User, LogOut, PanelLeftClose, History, Users, MessageSquare, Wrench, type LucideIcon
 } from 'lucide-react';
 import { cn } from '../lib/utils';
+import api from '../lib/api';
 
 export default function AppLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(() => window.innerWidth >= 1024);
+  const location = useLocation();
+
+  // On phones the sidebar is an overlay drawer: close it once a link has been
+  // followed, or it stays on top of the page the user just opened
+  const [lastPath, setLastPath] = useState(location.pathname);
+  if (lastPath !== location.pathname) {
+    setLastPath(location.pathname);
+    if (window.innerWidth < 1024 && sidebarOpen) setSidebarOpen(false);
+  }
+
+  // Server Settings: name in the sidebar and tab title, language for the page
+  const [serverName, setServerName] = useState(() => localStorage.getItem('serverName') || '');
+  const [maintenance, setMaintenance] = useState<string | null>(null);
+  useEffect(() => {
+    const apply = (s: { serverName?: string; language?: string }) => {
+      if (s.serverName) {
+        setServerName(s.serverName);
+        localStorage.setItem('serverName', s.serverName);
+      }
+      if (s.language) document.documentElement.lang = s.language.split('-')[0];
+    };
+    api.get('/settings').then(res => apply(res.data)).catch(() => { /* keep the last known name */ });
+    const onUpdate = (e: Event) => apply((e as CustomEvent).detail || {});
+    const onMaintenance = (e: Event) => setMaintenance((e as CustomEvent).detail || 'This server is under maintenance.');
+    window.addEventListener('server-settings-updated', onUpdate);
+    window.addEventListener('server-maintenance', onMaintenance);
+    return () => {
+      window.removeEventListener('server-settings-updated', onUpdate);
+      window.removeEventListener('server-maintenance', onMaintenance);
+    };
+  }, []);
+  useEffect(() => {
+    document.title = serverName ? `${serverName} · Cineora` : 'Cineora';
+  }, [serverName]);
+
+  useEffect(() => {
+    if (!sidebarOpen || window.innerWidth >= 1024) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setSidebarOpen(false); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [sidebarOpen]);
 
   let user: Record<string, unknown> | null = null;
   try {
@@ -20,17 +62,23 @@ export default function AppLayout() {
   const isAdmin = user?.role === 'admin';
 
   return (
-    <div className="h-screen bg-[#000] text-white font-sans selection:bg-apple-blue selection:text-white overflow-hidden relative flex">
+    // h-dvh: on phones 100vh includes the area behind the browser's address bar,
+    // which cut off the bottom of every page
+    <div className="h-screen h-dvh bg-[#000] text-white font-sans selection:bg-apple-blue selection:text-white overflow-hidden relative flex">
       {/* Mobile Top Bar */}
       <div className="lg:hidden absolute top-0 left-0 right-0 h-16 bg-black/50 backdrop-blur-xl border-b border-white/10 flex items-center px-4 z-40 justify-between">
         <div className="flex items-center gap-3">
           <button
             onClick={() => setSidebarOpen(true)}
-            className="p-2 text-gray-400 hover:text-white"
+            aria-label="Open menu"
+            className="p-2 -ml-2 text-gray-400 hover:text-white"
           >
             <PanelLeftClose size={24} className="rotate-180" />
           </button>
-          <span className="font-bold text-lg text-transparent bg-clip-text bg-gradient-to-r from-apple-blue to-purple-500 tracking-wide">Cineora</span>
+          <span className="flex items-center gap-2">
+            <img src="/logo.svg" alt="" aria-hidden="true" className="w-7 h-7" />
+            <span className="font-bold text-lg text-transparent bg-clip-text bg-gradient-to-r from-apple-blue to-purple-500 tracking-wide">Cineora</span>
+          </span>
         </div>
       </div>
 
@@ -82,8 +130,8 @@ export default function AppLayout() {
       >
         <div className={cn("flex items-center mb-8 p-6", sidebarOpen ? "justify-between" : "justify-center flex-col gap-6")}>
           <div className="flex items-center gap-3">
-            <motion.div layout className="w-8 h-8 rounded-lg overflow-hidden shadow-lg shadow-blue-500/20 shrink-0 flex items-center justify-center bg-transparent">
-              <img src="/favicon.png" alt="Cineora Logo" className="w-full h-full object-cover scale-[1.15]" />
+            <motion.div layout className="w-8 h-8 shrink-0 flex items-center justify-center">
+              <img src="/logo.svg" alt="Cineora" className="w-full h-full" />
             </motion.div>
             <AnimatePresence>
               {sidebarOpen && (
@@ -91,9 +139,14 @@ export default function AppLayout() {
                   initial={{ opacity: 0, width: 0 }}
                   animate={{ opacity: 1, width: "auto" }}
                   exit={{ opacity: 0, width: 0 }}
-                  className="font-bold text-xl tracking-wide whitespace-nowrap overflow-hidden text-transparent bg-clip-text bg-gradient-to-r from-apple-blue to-purple-500"
+                  className="flex flex-col min-w-0 overflow-hidden"
                 >
-                  Cineora
+                  <span className="font-bold text-xl tracking-wide whitespace-nowrap text-transparent bg-clip-text bg-gradient-to-r from-apple-blue to-purple-500">
+                    Cineora
+                  </span>
+                  {serverName && (
+                    <span className="text-[11px] text-gray-500 truncate max-w-[9rem]" title={serverName}>{serverName}</span>
+                  )}
                 </motion.span>
               )}
             </AnimatePresence>
@@ -101,6 +154,7 @@ export default function AppLayout() {
           {/* Close button: On mobile checks if open to show 'X'. On desktop toggles collapse */}
           <motion.button
             onClick={() => setSidebarOpen(!sidebarOpen)}
+            aria-label={sidebarOpen ? 'Collapse menu' : 'Expand menu'}
             className="text-gray-400 hover:text-white transition-colors"
             whileHover={{ scale: 1.1 }}
             whileTap={{ scale: 0.9 }}
@@ -238,6 +292,31 @@ export default function AppLayout() {
       >
         <Outlet />
       </motion.main>
+
+      {/* Maintenance mode (Server Settings): the server refuses everyone but admins */}
+      {maintenance && (
+        <div role="alertdialog" aria-labelledby="maintenance-title" className="fixed inset-0 z-[90] flex items-center justify-center bg-black/90 backdrop-blur-md p-6">
+          <div className="max-w-sm text-center">
+            <Wrench size={40} strokeWidth={1.5} className="mx-auto mb-5 text-amber-400" aria-hidden="true" />
+            <h2 id="maintenance-title" className="text-2xl font-bold text-white mb-2">Under maintenance</h2>
+            <p className="text-gray-400 mb-8">{maintenance} Check back in a little while.</p>
+            <div className="flex flex-col sm:flex-row gap-3 justify-center">
+              <button
+                onClick={() => window.location.reload()}
+                className="px-6 py-3 rounded-xl bg-white text-black font-semibold hover:bg-gray-200 transition-colors whitespace-nowrap"
+              >
+                Try again
+              </button>
+              <button
+                onClick={() => window.location.href = '/profiles?force=true'}
+                className="px-6 py-3 rounded-xl text-white/90 hover:bg-white/10 transition-colors whitespace-nowrap"
+              >
+                Switch profile
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

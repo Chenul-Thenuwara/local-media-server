@@ -3,13 +3,16 @@ import axios from 'axios';
 import jwt from 'jsonwebtoken';
 import { protect } from '../middleware/authMiddleware';
 import User from '../models/User';
+import { getUserIdFromPayload } from '../utils/tokenPayload';
 
 const router = Router();
 
 const CLIENT_ID = process.env.SPOTIFY_CLIENT_ID!;
 const CLIENT_SECRET = process.env.SPOTIFY_CLIENT_SECRET!;
-const REDIRECT_URI = 'http://localhost:3000/api/spotify/auth/callback';
-const FRONTEND_MUSIC = 'http://localhost:5173/libraries/music';
+const PORT = process.env.PORT || 3000;
+const FRONTEND_URL = process.env.FRONTEND_URL || 'http://localhost:5173';
+const REDIRECT_URI = process.env.SPOTIFY_REDIRECT_URI || `http://localhost:${PORT}/api/spotify/auth/callback`;
+const FRONTEND_MUSIC = `${FRONTEND_URL}/libraries/music`;
 
 const SCOPES = [
   'streaming',
@@ -28,8 +31,20 @@ router.get('/login', (req: Request, res: Response) => {
     return res.status(400).json({ error: 'LMS token required' });
   }
 
-  // Encode LMS JWT into state so callback can identify the user
-  const state = Buffer.from(JSON.stringify({ t: lmsToken })).toString('base64url');
+  // Identify the user now, then put a short-lived token holding only the user id
+  // into the OAuth state. The state travels through Spotify and the browser URL,
+  // so it must not be the user's long-lived login token.
+  const jwtSecret = process.env.JWT_SECRET || 'dev_jwt_secret_change_in_production';
+  let userId: string | undefined;
+  try {
+    userId = getUserIdFromPayload(jwt.verify(lmsToken, jwtSecret));
+  } catch {
+    return res.status(401).json({ error: 'Invalid or expired token' });
+  }
+  if (!userId) return res.status(401).json({ error: 'Invalid token' });
+
+  const stateToken = jwt.sign({ id: userId }, jwtSecret, { expiresIn: '10m' });
+  const state = Buffer.from(JSON.stringify({ t: stateToken })).toString('base64url');
 
   const params = new URLSearchParams({
     response_type: 'code',
@@ -61,8 +76,11 @@ router.get('/callback', async (req: Request, res: Response) => {
     const lmsToken = decoded.t as string;
 
     // Verify LMS JWT to get userId
-    const payload = jwt.verify(lmsToken, process.env.JWT_SECRET!) as { id: string };
-    const userId = payload.id;
+    const jwtSecret = process.env.JWT_SECRET || 'dev_jwt_secret_change_in_production';
+    const userId = getUserIdFromPayload(jwt.verify(lmsToken, jwtSecret));
+    if (!userId) {
+      return res.redirect(`${FRONTEND_MUSIC}?spotify=error`);
+    }
 
     // Exchange Spotify code for tokens
     const tokenRes = await axios.post(

@@ -1,13 +1,14 @@
 import mongoose from 'mongoose';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
-import { VercelRequest, VercelResponse } from '@vercel/node';
+import type { VercelRequest, VercelResponse } from '@vercel/node';
 
 interface IUser extends mongoose.Document {
   email: string;
   name: string;
   password?: string;
   role: string;
+  managedBy?: mongoose.Types.ObjectId;
 }
 
 const UserSchema = new mongoose.Schema({
@@ -15,6 +16,7 @@ const UserSchema = new mongoose.Schema({
   name: { type: String, required: true },
   password: { type: String },
   role: { type: String, default: 'admin' },
+  managedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
 });
 const User = mongoose.models.User || mongoose.model<IUser>('User', UserSchema);
 
@@ -23,18 +25,21 @@ interface IDevice extends mongoose.Document {
   deviceId: string;
   tunnelUrl: string;
   ownerId?: mongoose.Types.ObjectId;
+  lastSeen?: Date;
 }
 
 const DeviceSchema = new mongoose.Schema({
   deviceId: { type: String, required: true, unique: true },
   tunnelUrl: { type: String, required: true },
   ownerId: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+  lastSeen: { type: Date },
 });
 const Device = mongoose.models.Device || mongoose.model<IDevice>('Device', DeviceSchema);
 
 const connectDB = async () => {
   if (mongoose.connections[0].readyState) return;
-  const mongoURI = process.env.MONGO_URI || 'mongodb+srv://chenul:Helsinki@lms-cluster.cwkzgk5.mongodb.net/?appName=lms-cluster';
+  const mongoURI = process.env.MONGO_URI || '';
+  if (!mongoURI) throw new Error('MONGO_URI environment variable is missing');
   await mongoose.connect(mongoURI);
 };
 
@@ -51,7 +56,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
   try {
     await connectDB();
-    const { email, password } = req.body;
+    const { email, password, remember } = req.body;
 
     const user = await User.findOne({ email });
     if (!user || !user.password) {
@@ -63,15 +68,15 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       return res.status(401).json({ message: 'Invalid credentials' });
     }
 
-    // Look for a device assigned to this user (or just any device since there is likely only one server right now)
-    // For MVP, if we don't have ownerId perfectly mapped yet, we can fallback to the most recent Device.
-    // In production, we'd do: Device.findOne({ ownerId: user._id })
-    let device = await Device.findOne({ ownerId: user._id });
-    
-    // If no device is explicitly claimed by this user yet, just grab the most recently active device 
-    // (Helpful for the single-user local media server use case).
+    // This account's own server only. The old fallback ("the most recently active device")
+    // could send one account to another account's server.
+    const ownerId = user.managedBy || user._id;
+    let device = await Device.findOne({ ownerId }).sort({ lastSeen: -1 });
     if (!device) {
-      device = await Device.findOne().sort({ lastSeen: -1 });
+      // Not claimed yet (older installs): a server that holds this account's libraries
+      const deviceIds = await mongoose.connection.collection('libraries')
+        .distinct('deviceId', { userId: ownerId, deviceId: { $ne: null } });
+      if (deviceIds.length) device = await Device.findOne({ deviceId: { $in: deviceIds } }).sort({ lastSeen: -1 });
     }
 
     if (!device || !device.tunnelUrl) {
@@ -79,13 +84,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     }
 
     // Generate standard token used by frontend
-    const JWT_SECRET = process.env.JWT_SECRET || '77536a4cec7993c131b13f18a786c3488da36159dccac301f4b73f0a95965545';
-    const payload = {
-      user: {
-        id: user.id
-      }
-    };
-    const token = jwt.sign(payload, JWT_SECRET, { expiresIn: '7d' });
+    const JWT_SECRET = process.env.JWT_SECRET || '';
+    if (!JWT_SECRET) throw new Error('JWT_SECRET environment variable is missing');
+    // Same payload shape the desktop backend issues and its auth middleware reads
+    const payload = { id: user.id };
+    // "Remember me": 30 days; otherwise a day (the web app also forgets it when the browser closes)
+    const token = jwt.sign(payload, JWT_SECRET, { expiresIn: remember === false ? '1d' : '30d' });
 
     console.log('Discovery Success. Pointing user to:', device.tunnelUrl);
 

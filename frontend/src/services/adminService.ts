@@ -27,6 +27,15 @@ export const adminService = {
     return response.data;
   },
 
+  // Set ('1234') or remove ('') a managed profile's PIN
+  resetUserPin: async (id: string, pin: string) => (await api.patch(`/admin/users/${id}/pin`, { pin })).data,
+
+  // Which libraries a managed profile can see ([] = all)
+  updateUserLibraries: async (id: string, libraries: string[]) => {
+    const response = await api.patch(`/admin/users/${id}/libraries`, { libraries });
+    return response.data;
+  },
+
   // Library Management
   getLibraries: async () => {
     const response = await api.get('/libraries');
@@ -42,6 +51,25 @@ export const adminService = {
     const response = await api.post(`/libraries/${id}/refresh`);
     return response.data;
   },
+
+  deleteLibrary: async (id: string) => {
+    const response = await api.delete(`/libraries/${id}`);
+    return response.data;
+  },
+
+  // Media Tools
+  refreshAllLibraries: async () => (await api.post('/admin/libraries/refresh-all')).data,
+  reclassifyMedia: async () => (await api.post('/admin/reclassify')).data,
+  getUnmatchedMedia: async () => (await api.get('/admin/media/unmatched')).data,
+  matchMedia: async (id: string, tmdbId: number, type: 'movie' | 'tv') =>
+    (await api.patch(`/admin/media/${id}/match`, { tmdbId, type })).data,
+  getMissingMedia: async () => (await api.get('/admin/media/missing')).data,
+  cleanupMissingMedia: async () => (await api.post('/admin/media/cleanup')).data,
+
+  // Logs
+  getLogs: async (params: { level?: string; after?: number; search?: string }) =>
+    (await api.get('/admin/logs', { params })).data,
+  clearLogs: async () => (await api.delete('/admin/logs')).data,
 
   // System Settings
   getSettings: async () => {

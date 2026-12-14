@@ -1,5 +1,5 @@
 import { motion } from 'framer-motion';
-import { Film, Check, PlusCircle } from 'lucide-react';
+import { Clapperboard, MonitorPlay, Check, PlusCircle } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useState, useEffect } from 'react';
 import api from '../../lib/api';
@@ -26,34 +26,67 @@ interface MediaCardProps {
   item: MediaItem;
 }
 
+// The login response doesn't include the watchlist, so `user.watchlist` in
+// localStorage is usually missing and every card showed "+" even for saved items.
+// Load it from the server once and share it between all cards on the page.
+let watchlistRequest: Promise<WatchlistEntry[]> | null = null;
+
+function loadWatchlist(): Promise<WatchlistEntry[]> {
+  try {
+    const user = JSON.parse(localStorage.getItem('user') || '{}');
+    if (Array.isArray(user.watchlist)) return Promise.resolve(user.watchlist);
+  } catch {
+    // fall through to the server
+  }
+  if (!watchlistRequest) {
+    watchlistRequest = api.get('/watchlist')
+      .then(res => {
+        const list: WatchlistEntry[] = res.data || [];
+        try {
+          const user = JSON.parse(localStorage.getItem('user') || '{}');
+          localStorage.setItem('user', JSON.stringify({ ...user, watchlist: list }));
+        } catch {
+          // ignore storage errors
+        }
+        return list;
+      })
+      .catch(() => [])
+      .finally(() => { watchlistRequest = null; });
+  }
+  return watchlistRequest;
+}
+
+const isInList = (list: WatchlistEntry[], item: MediaItem) =>
+  list.some(w =>
+    (item.tmdbId && Number(w.tmdbId) === Number(item.tmdbId)) ||
+    (!item.isTmdb && item._id && w.mediaId === item._id)
+  );
+
 export function MediaCard({ item }: MediaCardProps) {
   const navigate = useNavigate();
   const [inWatchlist, setInWatchlist] = useState(false);
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-    // Initial check from localStorage
-    try {
-      const userStr = localStorage.getItem('user');
-      if (userStr) {
-        const user = JSON.parse(userStr);
-        const exists = user.watchlist?.some((w: WatchlistEntry) =>
-          (item.tmdbId && w.tmdbId === item.tmdbId) ||
-          (item._id && w.mediaId === item._id)
-        );
-        setInWatchlist(!!exists);
-      }
-    } catch (e) {
-      console.error('Error checking watchlist status', e);
-    }
+    let cancelled = false;
+    const sync = () => {
+      loadWatchlist().then(list => {
+        if (!cancelled) setInWatchlist(isInList(list, item));
+      });
+    };
+    sync();
+    // Another card (or the Watchlist page) changed the list
+    window.addEventListener('watchlist-updated', sync);
+    return () => {
+      cancelled = true;
+      window.removeEventListener('watchlist-updated', sync);
+    };
   }, [item]);
 
   const toggleWatchlist = async (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
     e.nativeEvent.stopImmediatePropagation();
-
-    console.log('Watchlist toggle clicked');
 
     if (loading) return;
     setLoading(true);
@@ -68,11 +101,9 @@ export function MediaCard({ item }: MediaCardProps) {
       const user = JSON.parse(userStr);
 
       if (inWatchlist) {
-        // Remove
-        await api.delete(`/watchlist/${item.tmdbId || item._id}`);
-        user.watchlist = user.watchlist.filter((w: WatchlistEntry) =>
-          (item.tmdbId ? w.tmdbId !== item.tmdbId : w.mediaId !== item._id)
-        );
+        // Remove; the server returns the updated list
+        const res = await api.delete(`/watchlist/${item.tmdbId || item._id}`);
+        user.watchlist = res.data;
       } else {
         // Add
         const payload = {
@@ -89,11 +120,18 @@ export function MediaCard({ item }: MediaCardProps) {
       localStorage.setItem('user', JSON.stringify(user));
       setInWatchlist(!inWatchlist);
 
-      // Dispatch custom event for same-tab updates
+      // Same-tab listeners (other cards, the Watchlist page). A synthetic 'storage'
+      // event only reaches this tab anyway; real cross-tab events come from the browser.
       window.dispatchEvent(new Event('watchlist-updated'));
-      window.dispatchEvent(new Event('storage')); // Keep this for multi-tab
     } catch (err) {
-      console.error('Failed to toggle watchlist', err);
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const message = (err as any)?.response?.data?.message;
+      if (message === 'Item already in watchlist') {
+        // Our local state was stale: it is saved, so show it as saved
+        setInWatchlist(true);
+      } else {
+        console.error('Failed to toggle watchlist', err);
+      }
     } finally {
       setLoading(false);
     }
@@ -130,20 +168,23 @@ export function MediaCard({ item }: MediaCardProps) {
         />
       ) : (
         <div className="w-full h-full bg-gray-900 flex flex-col items-center justify-center p-4 text-center">
-          <Film size={32} className="text-apple-blue mb-2" />
-          <span className="text-sm font-medium text-gray-300 line-clamp-2">{item.filename}</span>
+          {item.mediaType === 'tv'
+            ? <MonitorPlay size={32} strokeWidth={1.75} className="text-apple-blue mb-2" aria-hidden="true" />
+            : <Clapperboard size={32} strokeWidth={1.75} className="text-apple-blue mb-2" aria-hidden="true" />}
+          <span className="text-sm font-medium text-gray-300 line-clamp-2 break-all">{item.filename}</span>
         </div>
       )}
 
-      {/* Hover Overlay */}
-      <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex flex-col items-center justify-center gap-4 z-10">
-        {/* Watchlist Toggle Button (Center) */}
+      {/* Hover overlay. Touch screens can't hover, so there the overlay is transparent and
+          the watchlist button sits in the corner, always visible, without covering the poster */}
+      <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex flex-col items-center justify-center gap-4 z-10 touch:opacity-100 touch:bg-transparent touch:items-end touch:justify-start touch:p-2 touch:pointer-events-none">
         <button
           onClick={toggleWatchlist}
-          className="w-16 h-16 bg-white/20 backdrop-blur-md rounded-full flex items-center justify-center text-white hover:bg-white/30 transition-all transform hover:scale-110 z-20 relative"
+          className="w-16 h-16 bg-white/20 backdrop-blur-md rounded-full flex items-center justify-center text-white hover:bg-white/30 transition-all transform hover:scale-110 z-20 relative touch:w-9 touch:h-9 touch:bg-black/60 touch:hover:scale-100 touch:pointer-events-auto"
           title={inWatchlist ? "Remove from Watchlist" : "Add to Watchlist"}
+          aria-label={inWatchlist ? "Remove from Watchlist" : "Add to Watchlist"}
         >
-          {inWatchlist ? <Check size={32} /> : <PlusCircle size={32} />}
+          {inWatchlist ? <Check className="w-8 h-8 touch:w-4 touch:h-4" /> : <PlusCircle className="w-8 h-8 touch:w-4 touch:h-4" />}
         </button>
       </div>
 

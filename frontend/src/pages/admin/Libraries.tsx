@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Folder, Film, Tv, Music, Plus, RefreshCw, Trash2, HardDrive, Image, X } from 'lucide-react';
+import { Folder, Clapperboard, MonitorPlay, Music, Plus, RefreshCw, Trash2, HardDrive, Image, X } from 'lucide-react';
 import { adminService } from '../../services/adminService';
 import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
@@ -68,10 +68,22 @@ const AdminLibraries = () => {
     }
   };
 
+  const handleDelete = async (id: string, name: string) => {
+    if (window.confirm(`Are you sure you want to delete the library "${name}"? All associated media records will be removed.`)) {
+      try {
+        await adminService.deleteLibrary(id);
+        fetchLibraries();
+      } catch (err) {
+        console.error(err);
+        alert('Failed to delete library');
+      }
+    }
+  };
+
   const getIcon = (type: string) => {
     switch (type) {
-      case 'movie': return <Film size={32} className="text-purple-400" />;
-      case 'tv': return <Tv size={32} className="text-blue-400" />;
+      case 'movie': return <Clapperboard size={32} strokeWidth={1.75} className="text-purple-400" />;
+      case 'tv': return <MonitorPlay size={32} strokeWidth={1.75} className="text-blue-400" />;
       case 'music': return <Music size={32} className="text-green-400" />;
       case 'photo': return <Image size={32} className="text-yellow-400" />;
       default: return <Folder size={32} className="text-gray-400" />;
@@ -80,13 +92,13 @@ const AdminLibraries = () => {
 
   return (
     <div className="p-8">
-      <div className="flex items-center justify-between mb-8">
-        <div>
+      <div className="flex flex-wrap items-start sm:items-center justify-between gap-4 mb-8">
+        <div className="min-w-0">
           <h1 className="text-3xl font-bold text-white mb-2">Libraries</h1>
           <p className="text-gray-400">Manage your media folders and content sources.</p>
         </div>
-        <Button onClick={() => setIsModalOpen(true)} className="bg-apple-blue hover:bg-blue-600">
-          <Plus size={20} className="mr-2" /> Add Library
+        <Button onClick={() => setIsModalOpen(true)} className="bg-apple-blue hover:bg-blue-600 whitespace-nowrap shrink-0">
+          <Plus size={20} /> Add Library
         </Button>
       </div>
 
@@ -114,8 +126,11 @@ const AdminLibraries = () => {
                   >
                     <RefreshCw size={18} />
                   </button>
-                  {/* Delete placeholder - would need confirm modal */}
-                  <button className="p-2 text-gray-400 hover:text-red-400 hover:bg-red-500/10 rounded-lg transition-colors">
+                  <button
+                    onClick={() => handleDelete(lib._id, lib.name)}
+                    className="p-2 text-gray-400 hover:text-red-400 hover:bg-red-500/10 rounded-lg transition-colors"
+                    title="Delete Library"
+                  >
                     <Trash2 size={18} />
                   </button>
                 </div>
@@ -140,7 +155,7 @@ const AdminLibraries = () => {
       {/* Add Library Modal */}
       <AnimatePresence>
         {isModalOpen && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+          <div className="fixed inset-0 z-[80] flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
             <motion.div
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}

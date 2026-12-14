@@ -75,9 +75,20 @@ export default function MovieDetail() {
   const [localEpisodes, setLocalEpisodes] = useState<any[]>([]);
 
   useEffect(() => {
+    // Ignore responses for a page we already left (e.g. Up Next or a cast link
+    // switching ids while the previous request is still in flight)
+    let cancelled = false;
+
+    // Reset everything from the previous title, otherwise its data shows until the new one loads
+    setLoading(true);
+    setMedia(null);
+    setCast([]);
+    setLocalEpisodes([]);
+    setPlaying(false);
+    setPlayingEpisodeId(null);
+
     const fetchMedia = async () => {
       try {
-        // ... (existing fetch logic remains the same) ...
         let endpoint = `/media/${id}`;
         let isTmdbItem = false;
 
@@ -94,19 +105,39 @@ export default function MovieDetail() {
         }
 
         const res = await api.get(endpoint);
+        if (cancelled) return;
         const mediaData = res.data;
         if (isTmdbItem) mediaData.isTmdb = true;
+
+        // A local TV episode has no season list or credits of its own: borrow them from
+        // TMDB so the page shows the Episodes guide and the show's cast
+        if (!isTmdbItem && mediaData.type === 'tv' && mediaData.tmdbId) {
+          try {
+            const showRes = await api.get(`/tmdb/tv/${mediaData.tmdbId}`);
+            mediaData.seasons = showRes.data.seasons;
+            mediaData.credits = showRes.data.credits;
+            mediaData.backdropPath = mediaData.backdropPath || showRes.data.backdropPath;
+          } catch (e) {
+            console.error('Failed to load show details', e);
+          }
+          if (cancelled) return;
+        }
 
         setMedia(mediaData);
         setDisplayPoster(mediaData.posterPath);
 
         // Handle Cast
-        if (isTmdbItem && mediaData.credits) {
+        if (mediaData.credits?.cast) {
           setCast(mediaData.credits.cast);
         } else if (mediaData.tmdbId) {
           try {
-            const castRes = await api.get(`/tmdb/credits/${mediaData.tmdbId}`);
-            setCast(castRes.data.cast || []);
+            // TV and movie ids are separate namespaces on TMDB: a TV id on the movie
+            // credits endpoint returns an unrelated film's cast
+            const creditsPath = mediaData.type === 'tv'
+              ? `/tmdb/credits/tv/${mediaData.tmdbId}`
+              : `/tmdb/credits/${mediaData.tmdbId}`;
+            const castRes = await api.get(creditsPath);
+            if (!cancelled) setCast(castRes.data.cast || []);
           } catch (e) {
             console.error('Failed to load local cast', e);
           }
@@ -119,8 +150,7 @@ export default function MovieDetail() {
           try {
             // Use the dedicated episodes endpoint — avoids the grouped TV query bug
             const epRes = await api.get(`/media/tv/${resolvedTmdbId}/episodes`);
-            const episodes = epRes.data || [];
-            setLocalEpisodes(episodes);
+            if (!cancelled) setLocalEpisodes(epRes.data || []);
           } catch (e) {
             console.error('Failed to load local episodes', e);
           }
@@ -129,10 +159,11 @@ export default function MovieDetail() {
       } catch (err) {
         console.error('Failed to fetch media', err);
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
     };
     fetchMedia();
+    return () => { cancelled = true; };
   }, [id, type]);
 
   if (loading) return <div className="h-full flex items-center justify-center text-gray-400">Loading...</div>;
@@ -186,17 +217,18 @@ export default function MovieDetail() {
       </div>
 
       {/* Content */}
-      <div className="relative z-10 px-4 pt-24 lg:px-12 lg:pt-8 lg:pl-[calc(16rem+3rem)]">
-        <Button variant="ghost" onClick={() => navigate(-1)} className="text-gray-300 hover:text-white mb-8">
-          <ArrowLeft className="mr-2" size={20} /> Back
+      {/* Mobile: the layout already reserves the top bar, so no extra top padding */}
+      <div className="relative z-10 px-4 pt-4 pb-10 md:pt-24 lg:px-12 lg:pt-8 lg:pl-[calc(16rem+3rem)]">
+        <Button variant="ghost" onClick={() => navigate(-1)} className="text-gray-300 hover:text-white mb-2 md:mb-8 -ml-2 md:ml-0">
+          <ArrowLeft size={20} /> Back
         </Button>
 
-        <div className="flex flex-col lg:flex-row gap-8 lg:gap-12 mt-4">
+        <div className="flex flex-col lg:flex-row gap-5 md:gap-8 lg:gap-12 md:mt-4">
           {/* Poster */}
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
-            className="w-[240px] md:w-[300px] shrink-0 rounded-xl overflow-hidden shadow-2xl border border-white/10 bg-gray-900 mx-auto lg:mx-0"
+            className="w-[150px] sm:w-[200px] md:w-[300px] shrink-0 rounded-xl overflow-hidden shadow-2xl border border-white/10 bg-gray-900 mx-auto lg:mx-0"
           >
             {displayPoster ? (
               <img
@@ -206,7 +238,7 @@ export default function MovieDetail() {
                 className="w-full h-full object-cover animate-in fade-in duration-300"
               />
             ) : (
-              <div className="h-[360px] md:h-[450px] flex items-center justify-center flex-col gap-4 text-gray-500">
+              <div className="aspect-[2/3] flex items-center justify-center flex-col gap-4 text-gray-500">
                 <FileVideo size={48} />
                 <span>No Poster</span>
               </div>
@@ -214,12 +246,12 @@ export default function MovieDetail() {
           </motion.div>
 
           {/* Info */}
-          <div className="flex-1 max-w-4xl pt-4 lg:pt-8 text-center lg:text-left">
+          <div className="flex-1 min-w-0 max-w-4xl lg:pt-8 text-center lg:text-left">
             <motion.h1
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: 0.1 }}
-              className="text-3xl md:text-5xl font-bold mb-4"
+              className="text-2xl sm:text-3xl md:text-5xl font-bold mb-3 md:mb-4 break-words"
             >
               {media.title || media.filename}
             </motion.h1>
@@ -228,7 +260,7 @@ export default function MovieDetail() {
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: 0.2 }}
-              className="flex items-center justify-center lg:justify-start gap-4 md:gap-6 text-gray-300 mb-8 flex-wrap"
+              className="flex items-center justify-center lg:justify-start gap-x-4 gap-y-2 md:gap-6 text-gray-300 mb-5 md:mb-8 flex-wrap"
             >
               {/* ... (metadata) ... */}
               {media.releaseDate && (
@@ -240,16 +272,18 @@ export default function MovieDetail() {
               <span className="px-3 py-1 bg-white/10 rounded-full text-sm font-medium uppercase tracking-wide">
                 {media.type}
               </span>
-              {/* File details */}
-              <span className="flex items-center gap-2 text-gray-500 text-sm">
-                <HardDrive size={16} />
-                {media.filename}
-              </span>
+              {/* File details (TMDB-only titles have no file; their filename is a "TMDB Content" placeholder) */}
+              {!media.isTmdb && media.filename && (
+                <span className="flex items-center gap-2 text-gray-500 text-sm min-w-0 max-w-full">
+                  <HardDrive size={16} className="shrink-0" />
+                  <span className="truncate">{media.filename}</span>
+                </span>
+              )}
 
 
             </motion.div>
 
-            <div className="flex items-center justify-center lg:justify-start gap-4 mb-10 flex-wrap">
+            <div className="flex items-center justify-center lg:justify-start gap-3 md:gap-4 mb-8 md:mb-10 flex-wrap">
               {/* TMDB Button */}
               {!media.isTmdb && (
                 <Button
@@ -281,7 +315,7 @@ export default function MovieDetail() {
                       {media.mediaInfo.audioCodec}
                     </span>
                   )}
-                  {media.mediaInfo.audioChannels && (
+                  {!!media.mediaInfo.audioChannels && (
                     <span title="Audio Channels" className="flex items-center gap-1.5 text-xs font-medium text-gray-400 cursor-help group">
                       <span className="bg-blue-500/10 border border-blue-500/20 text-blue-200 px-2 py-1 rounded-md group-hover:bg-blue-500/20 group-hover:border-blue-500/30 transition-all shadow-sm backdrop-blur-sm font-semibold">
                         {media.mediaInfo.audioChannels === 2 ? '2.0' :

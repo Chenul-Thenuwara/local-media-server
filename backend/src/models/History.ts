@@ -8,7 +8,9 @@ export interface IHistory extends Document {
   title: string;
   posterPath?: string;
   watchedAt: Date;
-  progress?: number; // Optional: playback progress/duration
+  progress?: number; // Percent watched (0-100)
+  position?: number; // Seconds into the video, for "Resume"
+  duration?: number; // Video length in seconds
 }
 
 const HistorySchema: Schema = new Schema({
@@ -19,7 +21,9 @@ const HistorySchema: Schema = new Schema({
   title: { type: String, required: true },
   posterPath: String,
   watchedAt: { type: Date, default: Date.now },
-  progress: { type: Number, default: 0 }
+  progress: { type: Number, default: 0 },
+  position: { type: Number },
+  duration: { type: Number },
 }, { timestamps: true });
 
 // Index for efficient querying of recent history
