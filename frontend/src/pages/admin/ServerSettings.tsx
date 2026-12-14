@@ -186,7 +186,7 @@ const ServerSettings = () => {
 
         <div className="flex justify-end pt-4">
           <Button type="submit" disabled={saving} className="bg-apple-blue hover:bg-blue-600 px-8">
-            <Save size={18} className="mr-2" />
+            <Save size={18} />
             Save Changes
           </Button>
         </div>

@@ -84,7 +84,7 @@ export default function Welcome() {
               <motion.button
                 whileHover={{ scale: 1.03 }}
                 whileTap={{ scale: 0.97 }}
-                className="flex items-center gap-2 bg-white text-black text-xs md:text-sm font-bold px-4 md:px-5 py-2 md:py-2.5 rounded-full hover:bg-white/90 transition-all tracking-widest uppercase"
+                className="flex items-center gap-2 whitespace-nowrap bg-white text-black text-xs md:text-sm font-bold px-3 sm:px-4 md:px-5 py-2 md:py-2.5 rounded-full hover:bg-white/90 transition-all tracking-wider sm:tracking-widest uppercase"
               >
                 Get Started
                 <ArrowUpRight size={15} />
@@ -311,7 +311,7 @@ export default function Welcome() {
             <motion.button
               whileHover={{ scale: 1.04, boxShadow: '0 0 80px rgba(96,165,250,0.3)' }}
               whileTap={{ scale: 0.97 }}
-              className="inline-flex justify-center items-center w-full sm:w-auto gap-3 bg-white text-black font-bold px-8 md:px-10 py-4 md:py-5 rounded-full text-xs md:text-base tracking-widest uppercase hover:bg-white/90 transition-all"
+              className="inline-flex justify-center items-center w-full sm:w-auto gap-3 whitespace-nowrap bg-white text-black font-bold px-6 md:px-10 py-4 md:py-5 rounded-full text-xs md:text-base tracking-wider sm:tracking-widest uppercase hover:bg-white/90 transition-all"
             >
               Create Your Server
               <ArrowUpRight size={18} />

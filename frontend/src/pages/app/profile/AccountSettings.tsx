@@ -179,12 +179,16 @@ const AccountSettings = () => {
                 </div>
               </div>
 
-              <div className="flex items-center justify-between pt-4 border-t border-white/10">
+              <div className="flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-3 pt-4 border-t border-white/10">
                 <div className="text-sm text-gray-500">
-                  Joined: {new Date(profile?.joinedAt || '').toLocaleDateString()} • Role: <span className="capitalize">{profile?.role}</span>
+                  {profile?.joinedAt && !isNaN(new Date(profile.joinedAt).getTime()) && (
+                    <>Joined: {new Date(profile.joinedAt).toLocaleDateString()}</>
+                  )}
+                  {profile?.joinedAt && profile?.role && ' • '}
+                  {profile?.role && <>Role: <span className="capitalize">{profile.role}</span></>}
                 </div>
-                <Button type="submit" disabled={saving} className="bg-apple-blue hover:bg-apple-blue/90">
-                  <Save size={16} className="mr-2" />
+                <Button type="submit" disabled={saving} className="bg-apple-blue hover:bg-apple-blue/90 whitespace-nowrap w-full sm:w-auto">
+                  <Save size={16} />
                   Save Changes
                 </Button>
               </div>

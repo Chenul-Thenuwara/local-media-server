@@ -1,5 +1,5 @@
 import { motion } from 'framer-motion';
-import { Film, Check, PlusCircle } from 'lucide-react';
+import { Clapperboard, MonitorPlay, Check, PlusCircle } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useState, useEffect } from 'react';
 import api from '../../lib/api';
@@ -168,20 +168,23 @@ export function MediaCard({ item }: MediaCardProps) {
         />
       ) : (
         <div className="w-full h-full bg-gray-900 flex flex-col items-center justify-center p-4 text-center">
-          <Film size={32} className="text-apple-blue mb-2" />
-          <span className="text-sm font-medium text-gray-300 line-clamp-2">{item.filename}</span>
+          {item.mediaType === 'tv'
+            ? <MonitorPlay size={32} strokeWidth={1.75} className="text-apple-blue mb-2" aria-hidden="true" />
+            : <Clapperboard size={32} strokeWidth={1.75} className="text-apple-blue mb-2" aria-hidden="true" />}
+          <span className="text-sm font-medium text-gray-300 line-clamp-2 break-all">{item.filename}</span>
         </div>
       )}
 
-      {/* Hover Overlay */}
-      <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex flex-col items-center justify-center gap-4 z-10">
-        {/* Watchlist Toggle Button (Center) */}
+      {/* Hover overlay. Touch screens can't hover, so there the overlay is transparent and
+          the watchlist button sits in the corner, always visible, without covering the poster */}
+      <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex flex-col items-center justify-center gap-4 z-10 touch:opacity-100 touch:bg-transparent touch:items-end touch:justify-start touch:p-2 touch:pointer-events-none">
         <button
           onClick={toggleWatchlist}
-          className="w-16 h-16 bg-white/20 backdrop-blur-md rounded-full flex items-center justify-center text-white hover:bg-white/30 transition-all transform hover:scale-110 z-20 relative"
+          className="w-16 h-16 bg-white/20 backdrop-blur-md rounded-full flex items-center justify-center text-white hover:bg-white/30 transition-all transform hover:scale-110 z-20 relative touch:w-9 touch:h-9 touch:bg-black/60 touch:hover:scale-100 touch:pointer-events-auto"
           title={inWatchlist ? "Remove from Watchlist" : "Add to Watchlist"}
+          aria-label={inWatchlist ? "Remove from Watchlist" : "Add to Watchlist"}
         >
-          {inWatchlist ? <Check size={32} /> : <PlusCircle size={32} />}
+          {inWatchlist ? <Check className="w-8 h-8 touch:w-4 touch:h-4" /> : <PlusCircle className="w-8 h-8 touch:w-4 touch:h-4" />}
         </button>
       </div>
 

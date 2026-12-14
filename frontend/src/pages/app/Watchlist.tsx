@@ -1,5 +1,5 @@
 import { motion } from 'framer-motion';
-import { Film } from 'lucide-react';
+import { Clapperboard } from 'lucide-react';
 import { MediaCard, type MediaItem } from '../../components/media/MediaCard';
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import api from '../../lib/api';
@@ -145,7 +145,7 @@ const Watchlist = () => {
       ) : !loading && (
         <div className="flex flex-col items-center justify-center py-20 text-gray-500">
           <div className="w-20 h-20 rounded-full bg-white/5 flex items-center justify-center mb-4">
-            <Film size={40} className="opacity-50" />
+            <Clapperboard strokeWidth={1.5} size={40} className="opacity-50" />
           </div>
           <p className="text-xl font-medium text-gray-400">No items found</p>
           <p className="text-sm mt-2">Try adjusting your filters or add some content.</p>

@@ -1,6 +1,6 @@
 import { useEffect, useState, useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Info, FolderPlus, Film, Search, Loader2 } from 'lucide-react';
+import { Info, FolderPlus, Clapperboard, MonitorPlay, Search, Loader2 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
@@ -501,7 +501,7 @@ export default function Home() {
                         {item.posterPath ? (
                           <img src={`https://image.tmdb.org/t/p/w92${item.posterPath}`} alt={item.title} className="w-full h-full object-cover" />
                         ) : (
-                          <div className="w-full h-full flex items-center justify-center text-gray-500"><Film size={16} /></div>
+                          <div className="w-full h-full flex items-center justify-center text-gray-500">{item.mediaType === 'tv' ? <MonitorPlay size={16} /> : <Clapperboard size={16} />}</div>
                         )}
                       </div>
                       <div className="flex-1 min-w-0">

@@ -104,7 +104,7 @@ export default function Signup() {
 
       <div className="mt-8 pt-6 border-t border-gray-100 text-center text-sm text-gray-500">
         Already have an account?{' '}
-        <Link to="/login" className="text-apple-blue font-medium hover:text-blue-400 transition-colors">
+        <Link to="/login" className="text-apple-blue font-medium hover:text-blue-400 transition-colors whitespace-nowrap">
           Sign in
         </Link>
       </div>

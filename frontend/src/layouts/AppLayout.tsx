@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { NavLink, Outlet } from 'react-router-dom';
+import { useState, useEffect } from 'react';
+import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Home, Compass, Search, Bookmark, Bell,
@@ -10,6 +10,22 @@ import { cn } from '../lib/utils';
 
 export default function AppLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(() => window.innerWidth >= 1024);
+  const location = useLocation();
+
+  // On phones the sidebar is an overlay drawer: close it once a link has been
+  // followed, or it stays on top of the page the user just opened
+  const [lastPath, setLastPath] = useState(location.pathname);
+  if (lastPath !== location.pathname) {
+    setLastPath(location.pathname);
+    if (window.innerWidth < 1024 && sidebarOpen) setSidebarOpen(false);
+  }
+
+  useEffect(() => {
+    if (!sidebarOpen || window.innerWidth >= 1024) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setSidebarOpen(false); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [sidebarOpen]);
 
   let user: Record<string, unknown> | null = null;
   try {
@@ -20,13 +36,16 @@ export default function AppLayout() {
   const isAdmin = user?.role === 'admin';
 
   return (
-    <div className="h-screen bg-[#000] text-white font-sans selection:bg-apple-blue selection:text-white overflow-hidden relative flex">
+    // h-dvh: on phones 100vh includes the area behind the browser's address bar,
+    // which cut off the bottom of every page
+    <div className="h-screen h-dvh bg-[#000] text-white font-sans selection:bg-apple-blue selection:text-white overflow-hidden relative flex">
       {/* Mobile Top Bar */}
       <div className="lg:hidden absolute top-0 left-0 right-0 h-16 bg-black/50 backdrop-blur-xl border-b border-white/10 flex items-center px-4 z-40 justify-between">
         <div className="flex items-center gap-3">
           <button
             onClick={() => setSidebarOpen(true)}
-            className="p-2 text-gray-400 hover:text-white"
+            aria-label="Open menu"
+            className="p-2 -ml-2 text-gray-400 hover:text-white"
           >
             <PanelLeftClose size={24} className="rotate-180" />
           </button>
@@ -101,6 +120,7 @@ export default function AppLayout() {
           {/* Close button: On mobile checks if open to show 'X'. On desktop toggles collapse */}
           <motion.button
             onClick={() => setSidebarOpen(!sidebarOpen)}
+            aria-label={sidebarOpen ? 'Collapse menu' : 'Expand menu'}
             className="text-gray-400 hover:text-white transition-colors"
             whileHover={{ scale: 1.1 }}
             whileTap={{ scale: 0.9 }}

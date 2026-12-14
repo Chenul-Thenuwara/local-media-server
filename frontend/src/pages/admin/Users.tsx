@@ -97,7 +97,7 @@ const AdminUsers = () => {
   });
 
   return (
-    <div className="p-8 max-w-7xl mx-auto space-y-8 relative">
+    <div className="p-4 sm:p-8 max-w-7xl mx-auto space-y-6 sm:space-y-8 relative">
       <AddUserModal
         isOpen={showAddModal}
         onClose={() => setShowAddModal(false)}
@@ -149,10 +149,10 @@ const AdminUsers = () => {
           whileHover={{ scale: 1.02 }}
           whileTap={{ scale: 0.98 }}
           onClick={() => setShowAddModal(true)}
-          className="flex flex-col items-center justify-center gap-4 p-8 rounded-3xl border-2 border-dashed border-white/10 bg-white/5 hover:bg-white/10 hover:border-apple-blue/30 transition-all group h-[280px]"
+          className="flex flex-row sm:flex-col items-center justify-center gap-4 p-5 sm:p-8 rounded-3xl border-2 border-dashed border-white/10 bg-white/5 hover:bg-white/10 hover:border-apple-blue/30 transition-all group h-[96px] sm:h-[280px]"
         >
-          <div className="w-16 h-16 rounded-full bg-white/5 flex items-center justify-center group-hover:bg-apple-blue/20 group-hover:text-apple-blue transition-colors">
-            <Plus size={32} className="text-gray-400 group-hover:text-apple-blue" />
+          <div className="w-12 h-12 sm:w-16 sm:h-16 rounded-full bg-white/5 flex items-center justify-center group-hover:bg-apple-blue/20 group-hover:text-apple-blue transition-colors">
+            <Plus className="w-6 h-6 sm:w-8 sm:h-8 text-gray-400 group-hover:text-apple-blue" />
           </div>
           <span className="font-medium text-gray-400 group-hover:text-white">Add Profile</span>
         </motion.button>
@@ -229,9 +229,10 @@ const UserCard = ({
 
       {/* Delete button */}
       {!isSelf && (
-        <div className="absolute top-4 right-4 opacity-0 group-hover:opacity-100 transition-opacity z-10">
+        <div className="absolute top-4 right-4 opacity-0 group-hover:opacity-100 touch:opacity-100 transition-opacity z-10">
           <button
             onClick={onDelete}
+            aria-label={`Delete ${user.name}`}
             className="p-2 hover:bg-red-500/20 rounded-full text-gray-400 hover:text-red-400 transition-colors"
           >
             <Trash2 size={15} />

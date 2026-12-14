@@ -90,7 +90,7 @@ export default function Login() {
 
       <div className="mt-8 pt-6 border-t border-white/10 text-center text-sm text-gray-400">
         Don't have an account?{' '}
-        <Link to="/signup" className="text-apple-blue font-medium hover:text-blue-400 transition-colors">
+        <Link to="/signup" className="text-apple-blue font-medium hover:text-blue-400 transition-colors whitespace-nowrap">
           Create one now
         </Link>
       </div>

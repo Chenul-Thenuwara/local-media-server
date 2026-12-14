@@ -1,7 +1,7 @@
 
 import { useEffect, useState, useCallback } from 'react';
 import { Button } from '../../components/ui/Button';
-import { Loader2, Image as ImageIcon, Lock } from 'lucide-react';
+import { Loader2, Images, Lock } from 'lucide-react';
 import api from '../../lib/api';
 
 interface GoogleMediaItem {
@@ -62,13 +62,11 @@ const GooglePhotos = () => {
   }
 
   return (
-    <div className="p-8 pb-20 h-full overflow-y-auto">
-      <div className="flex items-center gap-4 mb-8">
-        <div className="w-12 h-12 bg-blue-600 rounded-2xl flex items-center justify-center text-white shadow-lg">
-          <ImageIcon size={24} />
-        </div>
+    <div className="p-4 md:p-8 pb-20 h-full overflow-y-auto">
+      <div className="flex items-center gap-3 md:gap-4 mb-6 md:mb-8">
+        <Images size={32} strokeWidth={1.75} className="text-apple-blue shrink-0" aria-hidden="true" />
         <div>
-          <h1 className="text-3xl font-bold text-white tracking-tight">Google Photos</h1>
+          <h1 className="text-2xl md:text-3xl font-bold text-white tracking-tight">Google Photos</h1>
           <p className="text-gray-400 text-sm mt-1">View your cloud memories</p>
         </div>
       </div>

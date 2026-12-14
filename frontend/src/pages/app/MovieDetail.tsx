@@ -217,17 +217,18 @@ export default function MovieDetail() {
       </div>
 
       {/* Content */}
-      <div className="relative z-10 px-4 pt-24 lg:px-12 lg:pt-8 lg:pl-[calc(16rem+3rem)]">
-        <Button variant="ghost" onClick={() => navigate(-1)} className="text-gray-300 hover:text-white mb-8">
-          <ArrowLeft className="mr-2" size={20} /> Back
+      {/* Mobile: the layout already reserves the top bar, so no extra top padding */}
+      <div className="relative z-10 px-4 pt-4 pb-10 md:pt-24 lg:px-12 lg:pt-8 lg:pl-[calc(16rem+3rem)]">
+        <Button variant="ghost" onClick={() => navigate(-1)} className="text-gray-300 hover:text-white mb-2 md:mb-8 -ml-2 md:ml-0">
+          <ArrowLeft size={20} /> Back
         </Button>
 
-        <div className="flex flex-col lg:flex-row gap-8 lg:gap-12 mt-4">
+        <div className="flex flex-col lg:flex-row gap-5 md:gap-8 lg:gap-12 md:mt-4">
           {/* Poster */}
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
-            className="w-[240px] md:w-[300px] shrink-0 rounded-xl overflow-hidden shadow-2xl border border-white/10 bg-gray-900 mx-auto lg:mx-0"
+            className="w-[150px] sm:w-[200px] md:w-[300px] shrink-0 rounded-xl overflow-hidden shadow-2xl border border-white/10 bg-gray-900 mx-auto lg:mx-0"
           >
             {displayPoster ? (
               <img
@@ -237,7 +238,7 @@ export default function MovieDetail() {
                 className="w-full h-full object-cover animate-in fade-in duration-300"
               />
             ) : (
-              <div className="h-[360px] md:h-[450px] flex items-center justify-center flex-col gap-4 text-gray-500">
+              <div className="aspect-[2/3] flex items-center justify-center flex-col gap-4 text-gray-500">
                 <FileVideo size={48} />
                 <span>No Poster</span>
               </div>
@@ -245,12 +246,12 @@ export default function MovieDetail() {
           </motion.div>
 
           {/* Info */}
-          <div className="flex-1 max-w-4xl pt-4 lg:pt-8 text-center lg:text-left">
+          <div className="flex-1 min-w-0 max-w-4xl lg:pt-8 text-center lg:text-left">
             <motion.h1
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: 0.1 }}
-              className="text-3xl md:text-5xl font-bold mb-4"
+              className="text-2xl sm:text-3xl md:text-5xl font-bold mb-3 md:mb-4 break-words"
             >
               {media.title || media.filename}
             </motion.h1>
@@ -259,7 +260,7 @@ export default function MovieDetail() {
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: 0.2 }}
-              className="flex items-center justify-center lg:justify-start gap-4 md:gap-6 text-gray-300 mb-8 flex-wrap"
+              className="flex items-center justify-center lg:justify-start gap-x-4 gap-y-2 md:gap-6 text-gray-300 mb-5 md:mb-8 flex-wrap"
             >
               {/* ... (metadata) ... */}
               {media.releaseDate && (
@@ -273,16 +274,16 @@ export default function MovieDetail() {
               </span>
               {/* File details (TMDB-only titles have no file; their filename is a "TMDB Content" placeholder) */}
               {!media.isTmdb && media.filename && (
-                <span className="flex items-center gap-2 text-gray-500 text-sm">
-                  <HardDrive size={16} />
-                  {media.filename}
+                <span className="flex items-center gap-2 text-gray-500 text-sm min-w-0 max-w-full">
+                  <HardDrive size={16} className="shrink-0" />
+                  <span className="truncate">{media.filename}</span>
                 </span>
               )}
 
 
             </motion.div>
 
-            <div className="flex items-center justify-center lg:justify-start gap-4 mb-10 flex-wrap">
+            <div className="flex items-center justify-center lg:justify-start gap-3 md:gap-4 mb-8 md:mb-10 flex-wrap">
               {/* TMDB Button */}
               {!media.isTmdb && (
                 <Button

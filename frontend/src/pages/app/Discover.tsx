@@ -73,12 +73,10 @@ const Discover = () => {
 
   return (
     <div className="p-4 md:p-8 pb-20 overflow-y-auto h-full header-scroll-mask">
-      <div className="flex items-center gap-4 mb-8">
-        <div className="w-12 h-12 bg-gray-800 rounded-2xl flex items-center justify-center text-apple-blue shadow-lg">
-          <Compass size={24} />
-        </div>
+      <div className="flex items-center gap-3 md:gap-4 mb-6 md:mb-8">
+        <Compass size={32} strokeWidth={1.75} className="text-apple-blue shrink-0" aria-hidden="true" />
         <div>
-          <h1 className="text-3xl font-bold text-white tracking-tight">Discover</h1>
+          <h1 className="text-2xl md:text-3xl font-bold text-white tracking-tight">Discover</h1>
           <p className="text-gray-400 text-sm mt-1">Explore what's trending worldwide</p>
         </div>
       </div>
