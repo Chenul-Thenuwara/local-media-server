@@ -159,7 +159,7 @@ const AdminUsers = () => {
       </div>
 
       {/* Users Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
+      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-3 xl:grid-cols-4 gap-4 sm:gap-6">
         {/* Add User Card */}
         <motion.button
           whileHover={{ scale: 1.02 }}
@@ -349,7 +349,7 @@ const UserCard = ({
             aria-label={`Library access: ${accessLabel}`}
             title={user.role === 'admin' ? 'Admin profiles can see every library' : undefined}
             className={cn(
-              'mt-auto flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium border border-white/10 transition-all',
+              'mt-auto flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium border border-white/10 transition-all whitespace-nowrap',
               user.role === 'admin'
                 ? 'text-gray-500 cursor-default'
                 : 'text-gray-300 bg-white/5 hover:bg-white/10 hover:text-white',
@@ -363,7 +363,7 @@ const UserCard = ({
         {canEdit && (
           <button
             onClick={onResetPin}
-            className="mt-2 flex items-center gap-1.5 text-xs text-gray-500 hover:text-white transition-colors"
+            className="mt-2 flex items-center gap-1.5 text-xs text-gray-500 hover:text-white transition-colors whitespace-nowrap"
           >
             <KeyRound size={12} aria-hidden="true" /> Set or remove PIN
           </button>
