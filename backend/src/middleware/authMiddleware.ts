@@ -1,12 +1,7 @@
 import { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
 import User from '../models/User';
-
-interface DecodedToken {
-  id: string;
-  iat: number;
-  exp: number;
-}
+import { getUserIdFromPayload } from '../utils/tokenPayload';
 
 export const protect = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   let token: string | undefined;
@@ -15,11 +10,16 @@ export const protect = async (req: Request, res: Response, next: NextFunction): 
     try {
       token = req.headers.authorization.split(' ')[1];
       const jwtSecret = process.env.JWT_SECRET || 'dev_jwt_secret_change_in_production';
-      const decoded = jwt.verify(token, jwtSecret) as DecodedToken;
+      const decoded = jwt.verify(token, jwtSecret);
+      const userId = getUserIdFromPayload(decoded);
+      if (!userId) {
+        res.status(401).json({ message: 'Not authorized, token failed' });
+        return;
+      }
 
       // Attach user to request
       // @ts-ignore
-      req.user = await User.findById(decoded.id).select('-password');
+      req.user = await User.findById(userId).select('-password');
 
       if (!req.user) {
         res.status(401).json({ message: 'User not found' });

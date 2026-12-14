@@ -92,7 +92,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       }
     }
 
-    const newToken = jwt.sign({ user: { id: targetProfile.id } }, JWT_SECRET, { expiresIn: '7d' });
+    const newToken = jwt.sign({ id: targetProfile.id }, JWT_SECRET, { expiresIn: '7d' });
 
     return res.status(200).json({
       token: newToken,

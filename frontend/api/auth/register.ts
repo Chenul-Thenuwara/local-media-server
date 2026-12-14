@@ -67,7 +67,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
     const JWT_SECRET = process.env.JWT_SECRET || '';
     if (!JWT_SECRET) throw new Error('JWT_SECRET environment variable is missing');
-    const payload = { user: { id: user.id } };
+    // Same payload shape the desktop backend issues and its auth middleware reads
+    const payload = { id: user.id };
     const token = jwt.sign(payload, JWT_SECRET, { expiresIn: '7d' });
 
     const device = await Device.findOne().sort({ lastSeen: -1 });
