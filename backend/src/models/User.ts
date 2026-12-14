@@ -23,7 +23,11 @@ export interface IUser extends Document {
   }[];
   comparePassword(candidatePassword: string): Promise<boolean>;
   comparePin(candidatePin: string): Promise<boolean>;
+  // Forgot password: hash of the emailed one-time token, and when it expires
+  resetPasswordHash?: string;
+  resetPasswordExpires?: Date;
   googleRefreshToken?: string;
+  googlePickerSessionId?: string; // last Google Photos picker selection
   spotifyAccessToken?: string;
   spotifyRefreshToken?: string;
   spotifyTokenExpiry?: Date;
@@ -51,7 +55,10 @@ const UserSchema: Schema = new Schema({
     posterPath: String,
     addedAt: { type: Date, default: Date.now }
   }],
+  resetPasswordHash: { type: String, select: false },
+  resetPasswordExpires: { type: Date, select: false },
   googleRefreshToken: String,
+  googlePickerSessionId: String,
   spotifyAccessToken: String,
   spotifyRefreshToken: String,
   spotifyTokenExpiry: Date,

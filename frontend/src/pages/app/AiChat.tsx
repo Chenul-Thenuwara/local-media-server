@@ -1,46 +1,52 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Send, Bot, User, Sparkles, Film, Music, Loader2, Trash2, ChevronDown, MessageSquare } from 'lucide-react';
+import {
+  Send, Bot, User, Sparkles, Film, Music, Trash2, ChevronDown, Square, Copy, Check, RotateCcw, AlertTriangle,
+  Gem, Disc3, Tv, AudioLines, Rocket, Brain, Trophy, Clapperboard, ListMusic, Guitar, Mic2, Piano,
+  type LucideIcon,
+} from 'lucide-react';
 import { cn } from '../../lib/utils';
+import { getBaseUrl } from '../../lib/api';
 
-const GEMINI_API_KEY = import.meta.env.VITE_GEMINI_API_KEY as string;
-const GEMINI_API_URL = `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${GEMINI_API_KEY}`;
-
-const SYSTEM_PROMPT = `You are CineTune AI, an expert entertainment companion integrated into a personal media server. You specialize in:
-- Movies: recommendations, plot analysis, director/actor info, cinematography, genre deep dives, hidden gems, awards history
-- Songs & Music: recommendations, lyrics meaning, artist biographies, music theory, genre history, album breakdowns, playlists
-- TV Shows: episode guides, character analysis, season breakdowns, comparisons
-- Entertainment news and upcoming releases
-
-Be conversational, enthusiastic, and knowledgeable. Format your responses with markdown when helpful (use **bold**, *italic*, bullet points). Keep responses concise but comprehensive. If someone asks about something outside entertainment/media, gently redirect them to movies, music, or TV shows.`;
+// The chat goes through our own server (POST /api/ai/chat), which holds the Gemini
+// API key. It used to call Gemini from the browser with the key built into the page.
 
 interface Message {
   id: string;
   role: 'user' | 'assistant';
   content: string;
-  timestamp: Date;
+  timestamp: string; // ISO, so the conversation can be saved
+  // Local-only messages (welcome text, errors) are never sent to the model
+  local?: boolean;
+  error?: boolean;
 }
 
 type Topic = 'all' | 'movies' | 'music';
 
-const TOPIC_STARTERS: Record<Topic, string[]> = {
+// Mirrors the server's limits (backend/src/services/aiChatService.ts)
+const MAX_INPUT_CHARS = 4000;
+const HISTORY_CHAR_BUDGET = 60000;
+const HISTORY_MAX_MESSAGES = 30;
+const SAVED_MESSAGES = 60;
+
+const TOPIC_STARTERS: Record<Topic, { icon: LucideIcon; text: string }[]> = {
   all: [
-    '🎬 Recommend me a hidden gem movie',
-    '🎵 What are the best albums of this decade?',
-    '📺 Best binge-worthy TV shows right now',
-    '🎭 What makes a great film score?',
+    { icon: Gem, text: 'Recommend me a hidden gem movie' },
+    { icon: Disc3, text: 'What are the best albums of this decade?' },
+    { icon: Tv, text: 'Best binge-worthy TV shows right now' },
+    { icon: AudioLines, text: 'What makes a great film score?' },
   ],
   movies: [
-    '🎬 Best sci-fi films of all time?',
-    '🎭 Recommend a psychological thriller',
-    '🏆 Which movie deserved to win the Oscar?',
-    '🎥 Explain the ending of Inception',
+    { icon: Rocket, text: 'Best sci-fi films of all time?' },
+    { icon: Brain, text: 'Recommend a psychological thriller' },
+    { icon: Trophy, text: 'Which movie deserved to win the Oscar?' },
+    { icon: Clapperboard, text: 'Explain the ending of Inception' },
   ],
   music: [
-    '🎵 Recommend songs similar to Bohemian Rhapsody',
-    '🎸 Best rock albums ever made?',
-    '🎤 Who are the most influential artists of the 2010s?',
-    '🎹 Explain jazz music theory simply',
+    { icon: ListMusic, text: 'Recommend songs similar to Bohemian Rhapsody' },
+    { icon: Guitar, text: 'Best rock albums ever made?' },
+    { icon: Mic2, text: 'Who are the most influential artists of the 2010s?' },
+    { icon: Piano, text: 'Explain jazz music theory simply' },
   ],
 };
 
@@ -53,144 +59,265 @@ function escapeHtml(str: string): string {
     .replace(/'/g, '&#039;');
 }
 
+function formatInline(text: string): string {
+  return text
+    .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+    .replace(/(^|[^*])\*(?!\s)(.+?)\*(?!\*)/g, '$1<em>$2</em>')
+    .replace(/`([^`]+)`/g, '<code class="bg-white/10 rounded px-1 py-0.5 text-[0.85em] font-mono text-apple-blue">$1</code>');
+}
+
+// Small markdown renderer: headings, bullet/numbered lists, paragraphs.
+// Input is HTML-escaped first, so model output can't inject markup.
 function formatMessage(text: string): string {
-  const safe = escapeHtml(text);
-  return safe
-    .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
-    .replace(/\*(.*?)\*/g, '<em>$1</em>')
-    .replace(/`(.*?)`/g, '<code class="bg-white/10 rounded px-1 py-0.5 text-sm font-mono text-apple-blue">$1</code>')
-    .replace(/^### (.*)/gm, '<h3 class="text-sm font-bold text-white mt-3 mb-1">$1</h3>')
-    .replace(/^## (.*)/gm, '<h2 class="text-base font-bold text-white mt-3 mb-1">$1</h2>')
-    .replace(/^• (.*)/gm, '<li class="ml-4 list-disc text-gray-300">$1</li>')
-    .replace(/^- (.*)/gm, '<li class="ml-4 list-disc text-gray-300">$1</li>')
-    .replace(/^\d+\. (.*)/gm, '<li class="ml-4 list-decimal text-gray-300">$1</li>')
-    .replace(/\n\n/g, '</p><p class="mt-2">')
-    .replace(/\n/g, '<br/>');
-}
+  const lines = escapeHtml(text).split('\n');
+  const html: string[] = [];
+  let list: 'ul' | 'ol' | null = null;
+  let paragraph: string[] = [];
 
-function getUserName(): string {
-  try {
-    const userStr = localStorage.getItem('user');
-    if (userStr) {
-      const user = JSON.parse(userStr);
-      return user.name?.split(' ')[0] || '';
+  const flushParagraph = () => {
+    if (paragraph.length) html.push(`<p>${paragraph.map(formatInline).join('<br/>')}</p>`);
+    paragraph = [];
+  };
+  const closeList = () => {
+    if (list) html.push(`</${list}>`);
+    list = null;
+  };
+
+  for (const raw of lines) {
+    const line = raw.trimEnd();
+    const bullet = line.match(/^\s*(?:[-*•])\s+(.*)$/);
+    const numbered = line.match(/^\s*\d+[.)]\s+(.*)$/);
+    const heading = line.match(/^(#{1,3})\s+(.*)$/);
+
+    if (bullet || numbered) {
+      flushParagraph();
+      const kind = bullet ? 'ul' : 'ol';
+      if (list !== kind) {
+        closeList();
+        list = kind;
+        html.push(kind === 'ul' ? '<ul class="list-disc pl-5 space-y-1">' : '<ol class="list-decimal pl-5 space-y-1">');
+      }
+      html.push(`<li>${formatInline((bullet || numbered)![1])}</li>`);
+    } else if (heading) {
+      flushParagraph();
+      closeList();
+      html.push(`<h3 class="font-bold text-white text-[0.95em]">${formatInline(heading[2])}</h3>`);
+    } else if (!line.trim()) {
+      flushParagraph();
+      closeList();
+    } else {
+      closeList();
+      paragraph.push(line);
     }
-  } catch { /* ignore */ }
-  return '';
+  }
+  flushParagraph();
+  closeList();
+  return html.join('');
 }
 
-function buildWelcome(): string {
-  const name = getUserName();
-  const greeting = name ? `Hey **${name}**! 🎬🎵` : 'Hey there! 🎬🎵';
-  return `${greeting} — your personal entertainment guide is ready. Ask me anything about movies, music, TV shows, artists, or directors. What are you in the mood for today?`;
+function getUser(): { id: string; firstName: string } {
+  try {
+    const user = JSON.parse(localStorage.getItem('user') || '{}');
+    return { id: String(user.id || user._id || 'guest'), firstName: user.name?.split(' ')[0] || '' };
+  } catch {
+    return { id: 'guest', firstName: '' };
+  }
 }
+
+function buildWelcome(): Message {
+  const { firstName } = getUser();
+  const greeting = firstName ? `Hey **${firstName}**!` : 'Hey there!';
+  return {
+    id: `welcome-${Date.now()}`,
+    role: 'assistant',
+    content: `${greeting} I'm your entertainment guide. Ask me anything about movies, music, TV shows, artists or directors. What are you in the mood for today?`,
+    timestamp: new Date().toISOString(),
+    local: true,
+  };
+}
+
+// Each profile keeps its own conversation (profiles share a device)
+const storageKey = () => `aiChat:${getUser().id}`;
+
+function loadConversation(): Message[] {
+  try {
+    const saved = JSON.parse(localStorage.getItem(storageKey()) || 'null');
+    if (Array.isArray(saved) && saved.length > 0) return saved;
+  } catch {
+    // ignore a corrupt entry
+  }
+  return [buildWelcome()];
+}
+
+// The most recent messages that fit the server's limits, oldest first
+function buildHistory(msgs: Message[]) {
+  const usable = msgs.filter(m => !m.local && !m.error && m.content.trim());
+  const picked: { role: 'user' | 'assistant'; content: string }[] = [];
+  let chars = 0;
+  for (let i = usable.length - 1; i >= 0 && picked.length < HISTORY_MAX_MESSAGES; i--) {
+    const m = usable[i];
+    const content = m.role === 'assistant' ? m.content.slice(0, 12000) : m.content;
+    if (chars + content.length > HISTORY_CHAR_BUDGET) break;
+    chars += content.length;
+    picked.unshift({ role: m.role, content });
+  }
+  // The model expects the conversation to start with the user
+  while (picked.length && picked[0].role !== 'user') picked.shift();
+  return picked;
+}
+
+const formatTime = (iso: string) => {
+  const d = new Date(iso);
+  return isNaN(d.getTime()) ? '' : d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+};
 
 export default function AiChat() {
-  const [messages, setMessages] = useState<Message[]>([
-    {
-      id: 'welcome',
-      role: 'assistant',
-      content: buildWelcome(),
-      timestamp: new Date(),
-    }
-  ]);
+  const [messages, setMessages] = useState<Message[]>(loadConversation);
   const [input, setInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [topic, setTopic] = useState<Topic>('all');
   const [showScrollBtn, setShowScrollBtn] = useState(false);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const messagesContainerRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const abortRef = useRef<AbortController | null>(null);
+  const stickToBottom = useRef(true);
 
-  const scrollToBottom = useCallback(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  const { firstName } = getUser();
+
+  // Save the conversation (without a half-streamed reply's loading state)
+  useEffect(() => {
+    try {
+      localStorage.setItem(storageKey(), JSON.stringify(messages.slice(-SAVED_MESSAGES)));
+    } catch {
+      // storage full or unavailable: the chat still works, it just isn't saved
+    }
+  }, [messages]);
+
+  // Stop a running reply when leaving the page
+  useEffect(() => () => abortRef.current?.abort(), []);
+
+  const scrollToBottom = useCallback((smooth = true) => {
+    messagesEndRef.current?.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto', block: 'end' });
   }, []);
 
   useEffect(() => {
     const container = messagesContainerRef.current;
     if (!container) return;
     const handleScroll = () => {
-      const isNearBottom = container.scrollHeight - container.scrollTop - container.clientHeight < 100;
-      setShowScrollBtn(!isNearBottom);
+      const nearBottom = container.scrollHeight - container.scrollTop - container.clientHeight < 120;
+      stickToBottom.current = nearBottom;
+      setShowScrollBtn(!nearBottom);
     };
-    container.addEventListener('scroll', handleScroll);
+    container.addEventListener('scroll', handleScroll, { passive: true });
     return () => container.removeEventListener('scroll', handleScroll);
   }, []);
 
+  // Follow the reply as it streams in, unless the user scrolled up to read
   useEffect(() => {
-    scrollToBottom();
-  }, [messages, scrollToBottom]);
+    if (stickToBottom.current) scrollToBottom(!isLoading);
+  }, [messages, isLoading, scrollToBottom]);
 
   useEffect(() => {
     if (textareaRef.current) {
       textareaRef.current.style.height = 'auto';
-      textareaRef.current.style.height = `${Math.min(textareaRef.current.scrollHeight, 120)}px`;
+      textareaRef.current.style.height = `${Math.min(textareaRef.current.scrollHeight, 140)}px`;
     }
   }, [input]);
 
-  const buildHistory = (msgs: Message[]) => {
-    return msgs.slice(1).map(m => ({
-      role: m.role === 'assistant' ? 'model' : 'user',
-      parts: [{ text: m.content }]
-    }));
-  };
-
-  const sendMessage = async (messageText: string) => {
-    if (!messageText.trim() || isLoading) return;
+  const sendMessage = async (messageText: string, baseMessages: Message[] = messages) => {
+    const text = messageText.trim().slice(0, MAX_INPUT_CHARS);
+    if (!text || isLoading) return;
 
     const userMessage: Message = {
       id: `user-${Date.now()}`,
       role: 'user',
-      content: messageText.trim(),
-      timestamp: new Date(),
+      content: text,
+      timestamp: new Date().toISOString(),
     };
+    const replyId = `ai-${Date.now()}`;
+    const conversation = [...baseMessages, userMessage];
 
-    setMessages(prev => [...prev, userMessage]);
+    setMessages([...conversation, { id: replyId, role: 'assistant', content: '', timestamp: new Date().toISOString() }]);
     setInput('');
     setIsLoading(true);
+    stickToBottom.current = true;
 
+    const controller = new AbortController();
+    abortRef.current = controller;
+    const updateReply = (patch: Partial<Message>) =>
+      setMessages(prev => prev.map(m => (m.id === replyId ? { ...m, ...patch } : m)));
+
+    let received = '';
     try {
-      const history = buildHistory([...messages, userMessage]);
-
-      const response = await fetch(GEMINI_API_URL, {
+      const token = localStorage.getItem('token');
+      const response = await fetch(`${getBaseUrl()}/ai/chat`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          system_instruction: { parts: [{ text: SYSTEM_PROMPT }] },
-          contents: history,
-          generationConfig: {
-            temperature: 0.8,
-            topK: 40,
-            topP: 0.95,
-            maxOutputTokens: 1024,
-          }
-        }),
+        headers: {
+          'Content-Type': 'application/json',
+          'Bypass-Tunnel-Reminder': 'true',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({ messages: buildHistory(conversation), topic }),
+        signal: controller.signal,
       });
 
-      if (!response.ok) {
-        const err = await response.json();
-        throw new Error(err.error?.message || 'API error');
+      if (!response.ok || !response.body) {
+        let message = 'Something went wrong. Please try again.';
+        try {
+          const data = await response.json();
+          if (data?.message) message = data.message;
+        } catch {
+          // non-JSON error body
+        }
+        if (response.status === 401) message = 'Your session has expired. Sign in again to keep chatting.';
+        throw new Error(message);
       }
 
-      const data = await response.json();
-      const text = data.candidates?.[0]?.content?.parts?.[0]?.text || 'Sorry, I could not generate a response.';
-
-      setMessages(prev => [...prev, {
-        id: `ai-${Date.now()}`,
-        role: 'assistant',
-        content: text,
-        timestamp: new Date(),
-      }]);
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        received += decoder.decode(value, { stream: true });
+        updateReply({ content: received });
+      }
+      received += decoder.decode();
+      updateReply({ content: received || 'Sorry, I could not come up with a reply.', timestamp: new Date().toISOString() });
     } catch (error) {
-      const errMsg = error instanceof Error ? error.message : 'Unknown error';
-      setMessages(prev => [...prev, {
-        id: `error-${Date.now()}`,
-        role: 'assistant',
-        content: `⚠️ Something went wrong: ${errMsg}. Please try again.`,
-        timestamp: new Date(),
-      }]);
+      if (controller.signal.aborted) {
+        // Stopped by the user: keep what arrived, drop an empty bubble
+        if (received.trim()) updateReply({ content: received });
+        else setMessages(prev => prev.filter(m => m.id !== replyId));
+      } else {
+        const errMsg = error instanceof Error ? error.message : 'Something went wrong.';
+        updateReply({ content: errMsg, error: true });
+      }
     } finally {
+      abortRef.current = null;
       setIsLoading(false);
+    }
+  };
+
+  const stop = () => abortRef.current?.abort();
+
+  // Re-send the user message before a failed reply
+  const retry = (errorId: string) => {
+    const index = messages.findIndex(m => m.id === errorId);
+    const lastUser = [...messages.slice(0, index)].reverse().find(m => m.role === 'user');
+    if (!lastUser) return;
+    const base = messages.slice(0, messages.indexOf(lastUser));
+    sendMessage(lastUser.content, base);
+  };
+
+  const copy = async (message: Message) => {
+    try {
+      await navigator.clipboard.writeText(message.content);
+      setCopiedId(message.id);
+      setTimeout(() => setCopiedId(id => (id === message.id ? null : id)), 1500);
+    } catch {
+      // clipboard not available (e.g. insecure context)
     }
   };
 
@@ -200,45 +327,44 @@ export default function AiChat() {
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    if (e.key === 'Enter' && !e.shiftKey) {
+    // Enter sends on keyboards; on phones Enter adds a line and the Send button sends
+    const isTouch = window.matchMedia('(hover: none)').matches;
+    if (e.key === 'Enter' && !e.shiftKey && !isTouch && !e.nativeEvent.isComposing) {
       e.preventDefault();
       sendMessage(input);
     }
   };
 
   const clearChat = () => {
-    setMessages([{
-      id: `welcome-${Date.now()}`,
-      role: 'assistant',
-      content: buildWelcome(),
-      timestamp: new Date(),
-    }]);
+    abortRef.current?.abort();
+    setMessages([buildWelcome()]);
   };
 
-  return (
-    <div className="h-full flex flex-col bg-black">
+  const isFresh = messages.every(m => m.local);
+  const lastId = messages[messages.length - 1]?.id;
 
-      {/* ── Page Header (matches Discover/Watchlist style) ── */}
-      <div className="px-4 md:px-8 pt-8 pb-4 shrink-0">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          <div className="flex items-center gap-4">
-            <div className="w-12 h-12 bg-gray-800 rounded-2xl flex items-center justify-center text-apple-blue shadow-lg">
-              <MessageSquare size={24} />
-            </div>
-            <div>
+  return (
+    <div className="h-full flex flex-col bg-black relative">
+
+      {/* ── Header ── */}
+      <div className="px-4 md:px-8 pt-4 md:pt-8 pb-3 md:pb-4 shrink-0 border-b border-white/5 md:border-0">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 md:gap-4">
+          <div className="flex items-center gap-3 md:gap-4 min-w-0">
+            <Sparkles strokeWidth={1.75} className="w-7 h-7 md:w-8 md:h-8 text-apple-blue shrink-0" aria-hidden="true" />
+            <div className="min-w-0">
               <div className="flex items-center gap-2">
-                <h1 className="text-3xl font-bold text-white tracking-tight">AI Chat</h1>
-                <span className="text-[10px] font-medium px-2 py-0.5 bg-apple-blue/15 text-apple-blue rounded-full border border-apple-blue/20">Gemini 1.5</span>
+                <h1 className="text-2xl md:text-3xl font-bold text-white tracking-tight">AI Chat</h1>
+                <span className="text-[10px] font-medium px-2 py-0.5 bg-apple-blue/15 text-apple-blue rounded-full border border-apple-blue/20 whitespace-nowrap">Gemini Pro</span>
               </div>
-              <p className="text-gray-400 text-sm mt-1">
-                {getUserName() ? `Welcome back, ${getUserName()}` : 'Ask about movies, music & TV shows'}
+              <p className="text-gray-400 text-xs md:text-sm mt-0.5 md:mt-1 truncate">
+                {firstName ? `Welcome back, ${firstName}` : 'Ask about movies, music & TV shows'}
               </p>
             </div>
           </div>
 
           <div className="flex items-center gap-2">
             {/* Topic tabs */}
-            <div className="flex items-center gap-1 bg-gray-800/60 rounded-xl p-1">
+            <div className="flex flex-1 lg:flex-none items-center gap-1 bg-gray-800/60 rounded-xl p-1" role="tablist" aria-label="Topic">
               {([
                 { key: 'all',    label: 'All',    icon: Sparkles },
                 { key: 'movies', label: 'Movies', icon: Film    },
@@ -246,12 +372,12 @@ export default function AiChat() {
               ] as const).map(({ key, label, icon: Icon }) => (
                 <button
                   key={key}
+                  role="tab"
+                  aria-selected={topic === key}
                   onClick={() => setTopic(key)}
                   className={cn(
-                    'flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all duration-200',
-                    topic === key
-                      ? 'bg-apple-blue text-white shadow-md'
-                      : 'text-gray-400 hover:text-white'
+                    'flex flex-1 lg:flex-none items-center justify-center gap-1.5 px-3 py-2 md:py-1.5 rounded-lg text-xs font-medium transition-all duration-200',
+                    topic === key ? 'bg-apple-blue text-white shadow-md' : 'text-gray-400 hover:text-white'
                   )}
                 >
                   <Icon size={12} />
@@ -262,8 +388,9 @@ export default function AiChat() {
 
             <button
               onClick={clearChat}
-              title="Clear chat"
-              className="w-9 h-9 flex items-center justify-center rounded-xl text-gray-500 hover:text-red-400 hover:bg-gray-800 transition-all duration-200"
+              title="New chat"
+              aria-label="Start a new chat"
+              className="w-10 h-10 md:w-9 md:h-9 shrink-0 flex items-center justify-center rounded-xl text-gray-500 hover:text-red-400 hover:bg-gray-800 transition-all duration-200"
             >
               <Trash2 size={16} />
             </button>
@@ -271,81 +398,105 @@ export default function AiChat() {
         </div>
       </div>
 
-      {/* ── Messages area ── */}
+      {/* ── Messages ── */}
       <div
         ref={messagesContainerRef}
-        className="flex-1 overflow-y-auto px-4 md:px-8 py-4 space-y-5 relative"
+        className="flex-1 overflow-y-auto overscroll-contain px-3 md:px-8 py-4 space-y-4 md:space-y-5"
         style={{ scrollbarWidth: 'none' }}
+        aria-live="polite"
       >
         <AnimatePresence initial={false}>
-          {messages.map((message) => (
-            <motion.div
-              key={message.id}
-              initial={{ opacity: 0, y: 12 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.25, ease: 'easeOut' }}
-              className={cn('flex gap-3', message.role === 'user' ? 'justify-end' : 'justify-start')}
-            >
-              {/* AI avatar */}
-              {message.role === 'assistant' && (
-                <div className="w-8 h-8 rounded-xl bg-gray-800 border border-white/10 flex items-center justify-center shrink-0 mt-1 text-apple-blue">
-                  <Bot size={15} />
-                </div>
-              )}
+          {messages.map((message) => {
+            const streaming = isLoading && message.id === lastId && message.role === 'assistant';
+            return (
+              <motion.div
+                key={message.id}
+                initial={{ opacity: 0, y: 12 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.25, ease: 'easeOut' }}
+                className={cn('flex gap-2 md:gap-3', message.role === 'user' ? 'justify-end' : 'justify-start')}
+              >
+                {message.role === 'assistant' && (
+                  <div className="hidden sm:flex w-8 h-8 rounded-xl bg-gray-800 border border-white/10 items-center justify-center shrink-0 mt-1 text-apple-blue">
+                    <Bot size={15} />
+                  </div>
+                )}
 
-              <div className={cn(
-                'max-w-[80%] md:max-w-[70%] rounded-2xl px-4 py-3',
-                message.role === 'user'
-                  ? 'bg-apple-blue text-white rounded-tr-sm'
-                  : 'bg-gray-800/70 border border-white/8 text-gray-100 rounded-tl-sm'
-              )}>
-                <div
-                  className="text-sm leading-relaxed"
-                  dangerouslySetInnerHTML={{ __html: formatMessage(message.content) }}
-                />
-                <p className={cn(
-                  'text-[10px] mt-2 leading-none',
-                  message.role === 'user' ? 'text-white/50 text-right' : 'text-gray-600'
+                <div className={cn(
+                  'max-w-[88%] sm:max-w-[80%] md:max-w-[70%] min-w-0 rounded-2xl px-4 py-3',
+                  message.role === 'user'
+                    ? 'bg-apple-blue text-white rounded-tr-sm'
+                    : message.error
+                      ? 'bg-red-500/10 border border-red-500/20 text-red-200 rounded-tl-sm'
+                      : 'bg-gray-800/70 border border-white/8 text-gray-100 rounded-tl-sm'
                 )}>
-                  {message.timestamp.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                </p>
-              </div>
+                  {streaming && !message.content ? (
+                    // Waiting for the first words
+                    <div className="flex items-center gap-1.5 py-1.5" aria-label="AI is typing">
+                      {[0, 1, 2].map(i => (
+                        <motion.div
+                          key={i}
+                          className="w-1.5 h-1.5 bg-apple-blue rounded-full"
+                          animate={{ y: ['0%', '-60%', '0%'] }}
+                          transition={{ duration: 0.7, repeat: Infinity, delay: i * 0.15, ease: 'easeInOut' }}
+                        />
+                      ))}
+                    </div>
+                  ) : message.error ? (
+                    <p className="flex items-start gap-2 text-[15px] md:text-sm leading-relaxed break-words">
+                      <AlertTriangle size={16} className="shrink-0 mt-0.5 text-red-300" aria-hidden="true" />
+                      <span>{message.content}</span>
+                    </p>
+                  ) : message.role === 'user' ? (
+                    <p className="text-[15px] md:text-sm leading-relaxed whitespace-pre-wrap break-words">{message.content}</p>
+                  ) : (
+                    <div
+                      className="text-[15px] md:text-sm leading-relaxed break-words space-y-2"
+                      dangerouslySetInnerHTML={{ __html: formatMessage(message.content) }}
+                    />
+                  )}
 
-              {/* User avatar */}
-              {message.role === 'user' && (
-                <div className="w-8 h-8 rounded-xl bg-gray-800 border border-white/10 flex items-center justify-center shrink-0 mt-1 text-gray-400">
-                  <User size={15} />
+                  {!streaming && (
+                    <div className={cn(
+                      'flex items-center gap-3 mt-2',
+                      message.role === 'user' ? 'justify-end' : 'justify-between'
+                    )}>
+                      <p className={cn('text-[10px] leading-none', message.role === 'user' ? 'text-white/50' : 'text-gray-500')}>
+                        {formatTime(message.timestamp)}
+                      </p>
+                      {message.role === 'assistant' && !message.local && (
+                        message.error ? (
+                          <button
+                            onClick={() => retry(message.id)}
+                            disabled={isLoading}
+                            className="flex items-center gap-1 text-[11px] font-medium text-red-200 hover:text-white disabled:opacity-50"
+                          >
+                            <RotateCcw size={11} /> Try again
+                          </button>
+                        ) : (
+                          <button
+                            onClick={() => copy(message)}
+                            aria-label="Copy reply"
+                            className="flex items-center gap-1 text-[11px] text-gray-500 hover:text-white"
+                          >
+                            {copiedId === message.id ? <><Check size={11} /> Copied</> : <><Copy size={11} /> Copy</>}
+                          </button>
+                        )
+                      )}
+                    </div>
+                  )}
                 </div>
-              )}
-            </motion.div>
-          ))}
-        </AnimatePresence>
 
-        {/* Typing indicator */}
-        {isLoading && (
-          <motion.div
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="flex gap-3 justify-start"
-          >
-            <div className="w-8 h-8 rounded-xl bg-gray-800 border border-white/10 flex items-center justify-center shrink-0 text-apple-blue">
-              <Bot size={15} />
-            </div>
-            <div className="bg-gray-800/70 border border-white/8 rounded-2xl rounded-tl-sm px-5 py-4">
-              <div className="flex items-center gap-1.5">
-                {[0, 1, 2].map(i => (
-                  <motion.div
-                    key={i}
-                    className="w-1.5 h-1.5 bg-apple-blue rounded-full"
-                    animate={{ y: ['0%', '-60%', '0%'] }}
-                    transition={{ duration: 0.7, repeat: Infinity, delay: i * 0.15, ease: 'easeInOut' }}
-                  />
-                ))}
-              </div>
-            </div>
-          </motion.div>
-        )}
+                {message.role === 'user' && (
+                  <div className="hidden sm:flex w-8 h-8 rounded-xl bg-gray-800 border border-white/10 items-center justify-center shrink-0 mt-1 text-gray-400">
+                    <User size={15} />
+                  </div>
+                )}
+              </motion.div>
+            );
+          })}
+        </AnimatePresence>
 
         <div ref={messagesEndRef} />
       </div>
@@ -357,28 +508,30 @@ export default function AiChat() {
             initial={{ opacity: 0, scale: 0.8 }}
             animate={{ opacity: 1, scale: 1 }}
             exit={{ opacity: 0, scale: 0.8 }}
-            onClick={scrollToBottom}
-            className="absolute bottom-32 right-8 z-20 w-9 h-9 bg-apple-blue hover:bg-blue-600 rounded-full flex items-center justify-center shadow-lg transition-colors"
+            onClick={() => { stickToBottom.current = true; scrollToBottom(); }}
+            aria-label="Scroll to latest message"
+            className="absolute bottom-28 md:bottom-32 right-4 md:right-8 z-20 w-10 h-10 md:w-9 md:h-9 bg-apple-blue hover:bg-blue-600 rounded-full flex items-center justify-center shadow-lg transition-colors"
           >
             <ChevronDown size={16} className="text-white" />
           </motion.button>
         )}
       </AnimatePresence>
 
-      {/* ── Starter prompts (only when fresh) ── */}
-      {messages.length <= 1 && (
-        <div className="px-4 md:px-8 pb-3 shrink-0">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-            {TOPIC_STARTERS[topic].map((starter, i) => (
+      {/* ── Starter prompts (fresh chat only) ── swipeable row on phones, grid on larger screens */}
+      {isFresh && (
+        <div className="px-3 md:px-8 pb-2 md:pb-3 shrink-0">
+          <div className="flex md:grid md:grid-cols-2 gap-2 overflow-x-auto scrollbar-hide -mx-3 px-3 md:mx-0 md:px-0 snap-x">
+            {TOPIC_STARTERS[topic].map(({ icon: Icon, text }, i) => (
               <motion.button
-                key={starter}
+                key={text}
                 initial={{ opacity: 0, y: 8 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: i * 0.07 }}
-                onClick={() => sendMessage(starter.replace(/^[^\s]+\s/, ''))}
-                className="text-left px-4 py-3 bg-gray-800/60 hover:bg-gray-800 border border-white/8 hover:border-apple-blue/40 rounded-2xl text-sm text-gray-300 hover:text-white transition-all duration-200"
+                onClick={() => sendMessage(text)}
+                className="snap-start shrink-0 w-[72%] sm:w-[45%] md:w-auto flex items-start gap-3 text-left px-4 py-3 bg-gray-800/60 hover:bg-gray-800 border border-white/8 hover:border-apple-blue/40 rounded-2xl text-sm text-gray-300 hover:text-white transition-all duration-200"
               >
-                {starter}
+                <Icon size={16} className="shrink-0 mt-0.5 text-apple-blue" aria-hidden="true" />
+                <span>{text}</span>
               </motion.button>
             ))}
           </div>
@@ -386,39 +539,48 @@ export default function AiChat() {
       )}
 
       {/* ── Input bar ── */}
-      <div className="px-4 md:px-8 pb-8 pt-3 shrink-0 border-t border-white/5">
-        <form onSubmit={handleSubmit} className="flex items-end gap-3">
-          <div className="flex-1 relative">
-            <textarea
-              ref={textareaRef}
-              value={input}
-              onChange={e => setInput(e.target.value)}
-              onKeyDown={handleKeyDown}
-              placeholder="Ask about movies, music, artists, shows..."
-              rows={1}
-              disabled={isLoading}
-              className="w-full bg-gray-800/60 border border-white/10 hover:border-white/20 focus:border-apple-blue/60 rounded-2xl py-3 px-4 text-sm text-white placeholder-gray-500 focus:outline-none focus:ring-1 focus:ring-apple-blue/30 resize-none transition-all duration-200 disabled:opacity-50 leading-relaxed"
-              style={{ maxHeight: '120px' }}
-            />
-          </div>
+      <div className="px-3 md:px-8 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:pb-8 shrink-0 border-t border-white/5">
+        <form onSubmit={handleSubmit} className="flex items-end gap-2 md:gap-3">
+          <label htmlFor="ai-chat-input" className="sr-only">Message</label>
+          <textarea
+            id="ai-chat-input"
+            ref={textareaRef}
+            value={input}
+            onChange={e => setInput(e.target.value.slice(0, MAX_INPUT_CHARS))}
+            onKeyDown={handleKeyDown}
+            placeholder="Ask about movies, music, shows..."
+            rows={1}
+            enterKeyHint="send"
+            // 16px on phones: smaller text makes iOS zoom the page when the field is focused
+            className="flex-1 min-w-0 bg-gray-800/60 border border-white/10 hover:border-white/20 focus:border-apple-blue/60 rounded-2xl py-3 px-4 text-base md:text-sm text-white placeholder-gray-500 focus:outline-none focus:ring-1 focus:ring-apple-blue/30 resize-none transition-all duration-200 leading-relaxed scrollbar-hide"
+            style={{ maxHeight: '140px' }}
+          />
 
-          <motion.button
-            type="submit"
-            disabled={!input.trim() || isLoading}
-            whileHover={{ scale: 1.05 }}
-            whileTap={{ scale: 0.95 }}
-            className={cn(
-              'w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 transition-all duration-200',
-              input.trim() && !isLoading
-                ? 'bg-apple-blue hover:bg-blue-600 text-white shadow-lg shadow-apple-blue/20'
-                : 'bg-gray-800 text-gray-600 cursor-not-allowed'
-            )}
-          >
-            {isLoading
-              ? <Loader2 size={18} className="animate-spin" />
-              : <Send size={16} />
-            }
-          </motion.button>
+          {isLoading ? (
+            <button
+              type="button"
+              onClick={stop}
+              aria-label="Stop generating"
+              className="w-12 h-12 md:w-11 md:h-11 rounded-2xl flex items-center justify-center shrink-0 bg-gray-700 hover:bg-gray-600 text-white transition-colors"
+            >
+              <Square size={14} fill="currentColor" />
+            </button>
+          ) : (
+            <motion.button
+              type="submit"
+              disabled={!input.trim()}
+              whileTap={{ scale: 0.95 }}
+              aria-label="Send message"
+              className={cn(
+                'w-12 h-12 md:w-11 md:h-11 rounded-2xl flex items-center justify-center shrink-0 transition-all duration-200',
+                input.trim()
+                  ? 'bg-apple-blue hover:bg-blue-600 text-white shadow-lg shadow-apple-blue/20'
+                  : 'bg-gray-800 text-gray-600 cursor-not-allowed'
+              )}
+            >
+              <Send size={16} />
+            </motion.button>
+          )}
         </form>
         <p className="hidden md:block text-center text-[11px] text-gray-600 mt-2.5">
           Press <kbd className="px-1 py-0.5 bg-gray-800 rounded text-gray-500 text-[10px]">Enter</kbd> to send ·{' '}

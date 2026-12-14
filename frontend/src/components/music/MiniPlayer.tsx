@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect, createContext, useContext } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Play, Pause, SkipBack, SkipForward, Volume2, VolumeX, Music2, X, ChevronDown } from 'lucide-react';
+import { Play, Pause, SkipBack, SkipForward, Volume2, VolumeX, Music2, X, ChevronDown, ExternalLink } from 'lucide-react';
 import { useSpotifyAuth } from '../../hooks/useSpotifyAuth';
 import { useSpotifyPlayer } from '../../hooks/useSpotifyPlayer';
 
@@ -240,9 +240,9 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
                         href={currentTrack.spotifyUrl}
                         target="_blank"
                         rel="noreferrer"
-                        className="text-xs text-green-400 hover:text-green-300 underline transition-colors whitespace-nowrap"
+                        className="inline-flex items-center gap-1 text-xs text-green-400 hover:text-green-300 underline transition-colors whitespace-nowrap"
                       >
-                        Open in Spotify ↗
+                        Open in Spotify <ExternalLink size={11} aria-hidden="true" />
                       </a>
                     )}
                   </div>

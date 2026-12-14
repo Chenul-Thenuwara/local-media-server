@@ -4,6 +4,7 @@ import AuthLayout from '../../layouts/AuthLayout';
 import { Input } from '../../components/ui/Input';
 import { Button } from '../../components/ui/Button';
 import api from '../../lib/api';
+import { markSignIn } from '../../lib/session';
 
 interface AuthError {
   response?: {
@@ -27,10 +28,12 @@ export default function Login() {
     const formData = new FormData(e.currentTarget);
     const email = formData.get('email');
     const password = formData.get('password');
+    const remember = formData.get('remember') === 'on';
 
     try {
-      const res = await api.post('/auth/login', { email, password });
-      
+      const res = await api.post('/auth/login', { email, password, remember });
+      markSignIn(remember);
+
       // Save data returning from Vercel Discovery API (or Local API)
       localStorage.setItem('token', res.data.token);
       localStorage.setItem('user', JSON.stringify(res.data.user || res.data));
@@ -75,7 +78,7 @@ export default function Login() {
 
         <div className="flex flex-wrap items-center justify-between gap-4 text-sm">
           <label className="flex items-center gap-2 text-gray-300 cursor-pointer select-none">
-            <input type="checkbox" className="rounded border-gray-600 bg-white/10 text-apple-blue focus:ring-apple-blue" />
+            <input type="checkbox" name="remember" defaultChecked className="rounded border-gray-600 bg-white/10 text-apple-blue focus:ring-apple-blue" />
             Remember me
           </label>
           <Link to="/forgot-password" className="text-apple-blue font-medium hover:text-blue-400 transition-colors">
@@ -90,7 +93,7 @@ export default function Login() {
 
       <div className="mt-8 pt-6 border-t border-white/10 text-center text-sm text-gray-400">
         Don't have an account?{' '}
-        <Link to="/signup" className="text-apple-blue font-medium hover:text-blue-400 transition-colors">
+        <Link to="/signup" className="text-apple-blue font-medium hover:text-blue-400 transition-colors whitespace-nowrap">
           Create one now
         </Link>
       </div>

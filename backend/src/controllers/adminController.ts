@@ -5,7 +5,25 @@ import User from '../models/User';
 import Library from '../models/Library';
 import History from '../models/History';
 import Media from '../models/Media';
+import fs from 'fs';
+import ffmpegStatic from 'ffmpeg-static';
 import { getOwnerId, resolveOwnLibraryIds } from '../utils/libraryAccess';
+import { getActiveStreams } from '../utils/activeStreams';
+
+// Real checks behind the dashboard's health badge (it used to always say "Good")
+const checkHealth = (libraries: { name: string; path?: string }[]) => {
+  const issues: string[] = [];
+  if (mongoose.connection.readyState !== 1) issues.push('Database connection is down');
+  if (!process.env.TMDB_API_KEY) issues.push('TMDB_API_KEY is not set: no posters or movie details');
+  if (!process.env.JWT_SECRET) issues.push('JWT_SECRET is not set: sign-ins use an insecure default key');
+  const ffmpegPath = String(ffmpegStatic || '').replace(/app\.asar([\\/])/, 'app.asar.unpacked$1');
+  if (!ffmpegPath || !fs.existsSync(ffmpegPath)) issues.push('The video converter (ffmpeg) is missing: transcoding will fail');
+  if (os.freemem() / os.totalmem() < 0.05) issues.push('The computer is almost out of memory');
+  for (const lib of libraries) {
+    if (lib.path && !fs.existsSync(lib.path)) issues.push(`Library folder not found: ${lib.name}`);
+  }
+  return issues;
+};
 
 export const getSystemStats = async (req: Request, res: Response) => {
   try {
@@ -19,7 +37,7 @@ export const getSystemStats = async (req: Request, res: Response) => {
 
     // Only the owner's libraries on THIS device (same filter as libraryController)
     const deviceQuery = process.env.DEVICE_ID ? { deviceId: process.env.DEVICE_ID } : {};
-    const libraries = await Library.find({ userId: ownerId, ...deviceQuery }, 'name type createdAt');
+    const libraries = await Library.find({ userId: ownerId, ...deviceQuery }, 'name type path createdAt');
     const libraryIds = libraries.map(lib => lib._id);
     const libraryCount = libraries.length;
 
@@ -43,6 +61,7 @@ export const getSystemStats = async (req: Request, res: Response) => {
     ]);
 
     const stats = mediaStats[0] || { totalSize: 0, totalCount: 0, moviesCount: 0, tvCount: 0 };
+    const healthIssues = checkHealth(libraries);
     const storageUsed = (stats.totalSize / (1024 * 1024 * 1024)).toFixed(2) + ' GB';
 
     const timeAgo = (date: Date) => {
@@ -107,8 +126,10 @@ export const getSystemStats = async (req: Request, res: Response) => {
       storage: storageUsed,
       ramUsage: usedMemGB,
       ramTotal: totalMemGB,
-      activeStreams: 0,
-      systemHealth: 'Good',
+      activeStreams: getActiveStreams(String(ownerId)).length,
+      transcoding: getActiveStreams(String(ownerId)).filter(s => s.transcoding).length,
+      healthIssues,
+      systemHealth: healthIssues.length ? 'Needs attention' : 'All systems normal',
       localIp,
       port: process.env.PORT || 3000,
       recentActivity: activityList
@@ -326,5 +347,28 @@ export const updateUserLibraries = async (req: Request, res: Response) => {
   } catch (error) {
     console.error('Update Libraries Error:', error);
     res.status(500).json({ message: 'Error updating library access' });
+  }
+};
+
+// Set or remove a managed profile's PIN (for a profile whose owner forgot it).
+// PATCH /api/admin/users/:id/pin { pin: '1234' | '' }
+export const resetUserPin = async (req: Request, res: Response) => {
+  try {
+    const { id } = req.params;
+    const pin = req.body?.pin === undefined || req.body?.pin === null ? '' : String(req.body.pin);
+    if (pin && !/^\d{4}$/.test(pin)) return res.status(400).json({ message: 'PIN must be exactly 4 digits' });
+    if (!mongoose.Types.ObjectId.isValid(String(id))) return res.status(404).json({ message: 'User not found' });
+
+    const user = await User.findById(id);
+    if (!user) return res.status(404).json({ message: 'User not found' });
+    if (user.managedBy?.toString() !== getOwnerId(req.user)) {
+      return res.status(403).json({ message: 'Not authorized to modify this user' });
+    }
+    user.pin = pin || undefined; // hashed by the model's save hook
+    await user.save();
+    res.json({ message: pin ? 'PIN updated' : 'PIN removed', hasPin: !!pin });
+  } catch (error) {
+    console.error('Reset PIN Error:', error);
+    res.status(500).json({ message: 'Error updating PIN' });
   }
 };

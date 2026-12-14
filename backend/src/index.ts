@@ -1,5 +1,8 @@
 import dotenv from 'dotenv';
 dotenv.config();
+// Keep recent server output for the admin Logs page (before anything logs)
+import { installLogCapture } from './utils/logBuffer';
+installLogCapture();
 
 import express, { Request, Response } from 'express';
 import cors from 'cors';
@@ -8,6 +11,10 @@ import path from 'path';
 import connectDB from './db';
 
 import routes from './routes';
+import { installTmdbRetry } from './utils/tmdbRetry';
+import { claimByLibraries, startHeartbeat } from './services/deviceService';
+
+installTmdbRetry();
 
 
 const app = express();
@@ -43,6 +50,10 @@ connectDB().then(async () => {
       );
       console.log(`[Discovery] Registered Device ${deviceId} at ${tunnelUrl}`);
     }
+
+    // Claim this server for the account whose libraries it holds, and keep it marked online
+    await claimByLibraries(process.env.DEVICE_ID).catch(() => { /* not critical */ });
+    startHeartbeat(process.env.DEVICE_ID);
 
     const deviceQuery = process.env.DEVICE_ID ? { deviceId } : {};
     const libraries = await Library.find(deviceQuery);

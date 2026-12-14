@@ -5,6 +5,7 @@ import api from '../../../lib/api';
 import { Button } from '../../../components/ui/Button';
 import { Input } from '../../../components/ui/Input';
 import TrendingBackground from '../../../components/ui/TrendingBackground';
+import ProfileTabs from '../../../components/profile/ProfileTabs';
 
 interface UserProfile {
   _id: string;
@@ -119,13 +120,14 @@ const AccountSettings = () => {
         <TrendingBackground />
       </div>
 
-      <div className="relative z-10 p-8 max-w-4xl mx-auto pb-20">
+      <div className="relative z-10 p-4 sm:p-8 max-w-4xl mx-auto pb-20">
         <div className="mb-8">
           <h1 className="text-3xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-white to-gray-400">
             Account Settings
           </h1>
           <p className="text-gray-400 mt-2">Manage your profile and security preferences.</p>
         </div>
+        <ProfileTabs />
 
         {message && (
           <motion.div
@@ -143,9 +145,7 @@ const AccountSettings = () => {
           {/* Profile Section */}
           <section className="bg-white/5 border border-white/10 rounded-2xl p-6 backdrop-blur-xl">
             <div className="flex items-center gap-3 mb-6">
-              <div className="p-3 bg-blue-500/20 text-blue-400 rounded-xl">
-                <User size={24} />
-              </div>
+              <User size={24} strokeWidth={1.75} className="text-blue-400 shrink-0" aria-hidden="true" />
               <div>
                 <h2 className="text-xl font-semibold text-white">Profile Information</h2>
                 <p className="text-sm text-gray-400">Update your account details</p>
@@ -179,12 +179,16 @@ const AccountSettings = () => {
                 </div>
               </div>
 
-              <div className="flex items-center justify-between pt-4 border-t border-white/10">
+              <div className="flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-3 pt-4 border-t border-white/10">
                 <div className="text-sm text-gray-500">
-                  Joined: {new Date(profile?.joinedAt || '').toLocaleDateString()} • Role: <span className="capitalize">{profile?.role}</span>
+                  {profile?.joinedAt && !isNaN(new Date(profile.joinedAt).getTime()) && (
+                    <>Joined: {new Date(profile.joinedAt).toLocaleDateString()}</>
+                  )}
+                  {profile?.joinedAt && profile?.role && ' • '}
+                  {profile?.role && <>Role: <span className="capitalize">{profile.role}</span></>}
                 </div>
-                <Button type="submit" disabled={saving} className="bg-apple-blue hover:bg-apple-blue/90">
-                  <Save size={16} className="mr-2" />
+                <Button type="submit" disabled={saving} className="bg-apple-blue hover:bg-apple-blue/90 whitespace-nowrap w-full sm:w-auto">
+                  <Save size={16} />
                   Save Changes
                 </Button>
               </div>
@@ -194,9 +198,7 @@ const AccountSettings = () => {
           {/* Security Section */}
           <section className="bg-white/5 border border-white/10 rounded-2xl p-6 backdrop-blur-xl">
             <div className="flex items-center gap-3 mb-6">
-              <div className="p-3 bg-purple-500/20 text-purple-400 rounded-xl">
-                <Lock size={24} />
-              </div>
+              <Lock size={24} strokeWidth={1.75} className="text-purple-400 shrink-0" aria-hidden="true" />
               <div>
                 <h2 className="text-xl font-semibold text-white">Security</h2>
                 <p className="text-sm text-gray-400">Change your password</p>

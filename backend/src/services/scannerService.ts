@@ -1,14 +1,18 @@
 import fs from 'fs';
 import path from 'path';
 import Media from '../models/Media';
-import { fetchMetadata } from './tmdbService';
+import { fetchMetadata, fetchGenreIds } from './tmdbService';
+import Library from '../models/Library';
+import { getSettingsForOwner } from '../utils/serverSettings';
 import { searchTrack, searchArtist } from './spotifyService';
 
 import ffmpeg from 'fluent-ffmpeg';
 // @ts-ignore
 import ffprobeStatic from 'ffprobe-static';
 
-ffmpeg.setFfprobePath(ffprobeStatic.path);
+// In the packaged desktop app the binary is unpacked next to app.asar (see asarUnpack in the
+// root package.json): a path inside the archive can't be executed
+ffmpeg.setFfprobePath(ffprobeStatic.path.replace(/app\.asar([\\/])/, 'app.asar.unpacked$1'));
 
 const VIDEO_EXTENSIONS = new Set(['.mp4', '.mkv', '.avi', '.mov', '.webm', '.m4v', '.flv']);
 const MUSIC_EXTENSIONS = new Set(['.mp3', '.flac', '.aac', '.m4a', '.ogg', '.wav', '.wma', '.opus']);
@@ -100,6 +104,10 @@ export const scanLibrary = async (libraryId: string, folderPath: string, type: s
   }
   activeScans.add(scanKey);
   console.log(`[Scanner] Scanning ${folderPath} (mode: ${type})...`);
+
+  // Titles and descriptions in the owner's chosen language (Server Settings)
+  const library = await Library.findById(libraryId).catch(() => null);
+  const language = library ? (await getSettingsForOwner(String(library.userId))).language : 'en-US';
 
   try {
     if (!fs.existsSync(folderPath)) {
@@ -215,7 +223,7 @@ export const scanLibrary = async (libraryId: string, folderPath: string, type: s
 
       if (!exists) {
         // Always fetch metadata — TMDB will tell us if it's a movie or TV show
-        const metadata = await fetchMetadata(filename, filenameHint);
+        const metadata = await fetchMetadata(filename, filenameHint, language);
         // Trust TMDB's detected type over filename pattern
         const mediaType: 'movie' | 'tv' = metadata?.detectedType || filenameHint;
         const stat = await fs.promises.stat(file);
@@ -229,6 +237,7 @@ export const scanLibrary = async (libraryId: string, folderPath: string, type: s
           filename,
           size: stat.size,
           tmdbId: metadata?.tmdbId,
+          genreIds: metadata?.genreIds,
           posterPath: metadata?.posterPath,
           backdropPath: metadata?.backdropPath,
           overview: metadata?.overview,
@@ -247,7 +256,7 @@ export const scanLibrary = async (libraryId: string, folderPath: string, type: s
 
         // Re-classify using TMDB if we don't have it yet, or force for music files that slipped in
         if (!exists.tmdbId || exists.type === 'music') {
-          const metadata = await fetchMetadata(filename, filenameHint);
+          const metadata = await fetchMetadata(filename, filenameHint, language);
           if (metadata) {
             update = { ...update, ...metadata };
             // Use TMDB's detected type if different from stored
@@ -258,6 +267,14 @@ export const scanLibrary = async (libraryId: string, folderPath: string, type: s
             // Remove tmdbId from update object (it's in metadata directly)
             update.tmdbId = metadata.tmdbId;
           }
+        }
+
+        // Matched before genres were stored: look them up by id (not by filename,
+        // which could match a different title)
+        if (exists.tmdbId && !update.genreIds && !(exists.genreIds && exists.genreIds.length)
+          && (exists.type === 'movie' || exists.type === 'tv')) {
+          const genreIds = await fetchGenreIds(exists.tmdbId, exists.type);
+          if (genreIds) update.genreIds = genreIds;
         }
 
         if (mediaInfo && (!exists.mediaInfo || !exists.mediaInfo.resolution)) {

@@ -1,12 +1,15 @@
 import { Request, Response } from 'express';
 import User from '../models/User';
-import Device from '../models/Device';
 import jwt from 'jsonwebtoken';
+import { findOwnerDevice } from '../services/deviceService';
+import { newResetToken, hashToken, isEmailConfigured, sendResetEmail } from '../services/passwordReset';
 
-const generateToken = (id: string) => {
+// "Remember me" keeps the session for 30 days; otherwise it lasts a day
+// (and the web app also forgets it when the browser closes)
+const generateToken = (id: string, remember = true) => {
   const secret = process.env.JWT_SECRET || 'dev_jwt_secret_change_in_production';
   return jwt.sign({ id }, secret, {
-    expiresIn: '30d',
+    expiresIn: remember ? '30d' : '1d',
   });
 };
 
@@ -41,7 +44,7 @@ export const register = async (req: Request, res: Response): Promise<void> => {
 };
 
 export const login = async (req: Request, res: Response): Promise<void> => {
-  const { email, password } = req.body;
+  const { email, password, remember } = req.body;
 
   try {
     const user = await User.findOne({ email });
@@ -56,17 +59,16 @@ export const login = async (req: Request, res: Response): Promise<void> => {
       return;
     }
 
-    let device = await Device.findOne({ ownerId: user._id });
-    if (!device) {
-      device = await Device.findOne().sort({ lastSeen: -1 });
-    }
+    // Only this account's own server: the old fallback ("most recently seen device")
+    // could point a user at another account's server
+    const device = await findOwnerDevice(String(user.managedBy || user._id));
 
     res.json({
       _id: user.id,
       name: user.name,
       email: user.email,
       role: user.role,
-      token: generateToken(user.id),
+      token: generateToken(user.id, remember !== false),
       tunnelUrl: device?.tunnelUrl || null,
     });
   } catch (err) {
@@ -170,5 +172,72 @@ export const switchProfile = async (req: Request, res: Response) => {
   } catch (error) {
     console.error('Switch Profile Error:', error);
     res.status(500).json({ message: 'Server Error' });
+  }
+};
+
+const recentResetRequests = new Map<string, number>();
+
+// POST /api/auth/forgot-password { email }
+// Same answer whether or not the address has an account, so it can't be used to find accounts.
+export const forgotPassword = async (req: Request, res: Response): Promise<void> => {
+  const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
+  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    res.status(400).json({ message: 'Enter a valid email address' });
+    return;
+  }
+  if (!isEmailConfigured()) {
+    res.status(503).json({ message: "Password reset by email isn't set up on this server. Ask the server owner to reset it for you." });
+    return;
+  }
+  const done = { message: "If that email has an account, we've sent a link to reset the password. It's valid for 30 minutes." };
+  // At most one email per address per minute, so the form can't be used to flood an inbox
+  const last = recentResetRequests.get(email) || 0;
+  if (Date.now() - last < 60_000) {
+    res.json(done);
+    return;
+  }
+  recentResetRequests.set(email, Date.now());
+  try {
+    const user = await User.findOne({ email: { $regex: `^${email.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, $options: 'i' } });
+    if (!user || !user.password) {
+      res.json(done);
+      return;
+    }
+    const { token, hash, expires } = newResetToken();
+    await User.updateOne({ _id: user._id }, { $set: { resetPasswordHash: hash, resetPasswordExpires: expires } });
+    await sendResetEmail(user.email, user.name, token);
+    res.json(done);
+  } catch (err) {
+    console.error('[Auth] Forgot password failed:', (err as Error).message);
+    res.status(500).json({ message: "Couldn't send the email. Try again later." });
+  }
+};
+
+// POST /api/auth/reset-password { token, password }
+export const resetPassword = async (req: Request, res: Response): Promise<void> => {
+  const { token, password } = req.body || {};
+  if (typeof token !== 'string' || !/^[a-f0-9]{64}$/.test(token)) {
+    res.status(400).json({ message: 'This reset link is invalid. Ask for a new one.' });
+    return;
+  }
+  if (typeof password !== 'string' || password.length < 6) {
+    res.status(400).json({ message: 'Password must be at least 6 characters' });
+    return;
+  }
+  try {
+    const user = await User.findOne({ resetPasswordHash: hashToken(token), resetPasswordExpires: { $gt: new Date() } })
+      .select('+resetPasswordHash +resetPasswordExpires');
+    if (!user) {
+      res.status(400).json({ message: 'This reset link has expired or was already used. Ask for a new one.' });
+      return;
+    }
+    user.password = password; // hashed by the model's save hook
+    user.resetPasswordHash = undefined;
+    user.resetPasswordExpires = undefined;
+    await user.save();
+    res.json({ message: 'Password updated. You can sign in with it now.' });
+  } catch (err) {
+    console.error('[Auth] Reset password failed:', (err as Error).message);
+    res.status(500).json({ message: "Couldn't reset the password. Try again." });
   }
 };

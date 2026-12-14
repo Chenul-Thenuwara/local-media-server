@@ -1,7 +1,7 @@
 
 import { motion } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
-import { Play, Film, RefreshCw } from 'lucide-react';
+import { Play, Clapperboard, MonitorPlay, RefreshCw } from 'lucide-react';
 import { cn } from '../../lib/utils';
 
 interface MediaItem {
@@ -57,8 +57,10 @@ export function MediaRow({ title, items, onRefresh, className }: MediaRowProps) 
               />
             ) : (
               <div className="w-full h-full bg-gray-900 flex flex-col items-center justify-center p-4 text-center">
-                <Film size={32} className="text-apple-blue mb-2" />
-                <span className="text-sm font-medium text-gray-300 line-clamp-2">{item.filename}</span>
+                {item.type === 'tv'
+                  ? <MonitorPlay size={32} strokeWidth={1.75} className="text-apple-blue mb-2" aria-hidden="true" />
+                  : <Clapperboard size={32} strokeWidth={1.75} className="text-apple-blue mb-2" aria-hidden="true" />}
+                <span className="text-sm font-medium text-gray-300 line-clamp-2 break-all">{item.filename}</span>
               </div>
             )}
 

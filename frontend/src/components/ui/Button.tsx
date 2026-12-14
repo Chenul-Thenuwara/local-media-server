@@ -12,7 +12,9 @@ const Button = forwardRef<HTMLButtonElement, ButtonProps>(
       <button
         ref={ref}
         className={cn(
-          'inline-flex items-center justify-center rounded-full font-medium transition-all active:scale-95 disabled:pointer-events-none disabled:opacity-50',
+          // Fixed-height pill: a label that wraps spills out of it ("Save / Changes" on phones),
+          // so labels stay on one line and icons never shrink
+          'inline-flex items-center justify-center gap-2 whitespace-nowrap shrink-0 rounded-full font-medium transition-all active:scale-95 disabled:pointer-events-none disabled:opacity-50 [&_svg]:shrink-0',
           {
             'bg-apple-blue text-white hover:bg-blue-600 shadow-sm': variant === 'primary',
             'bg-apple-gray text-apple-dark hover:bg-gray-200': variant === 'secondary',

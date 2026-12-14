@@ -22,5 +22,9 @@ export default {
       }
     },
   },
-  plugins: [],
+  plugins: [
+    // `touch:` applies on devices that can't hover (phones, tablets). Use it for
+    // controls that are otherwise revealed only by `group-hover`.
+    ({ addVariant }) => addVariant('touch', '@media (hover: none)'),
+  ],
 }

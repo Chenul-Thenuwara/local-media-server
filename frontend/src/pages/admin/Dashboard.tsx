@@ -1,9 +1,6 @@
 import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
-import {
-  Users, HardDrive, Activity,
-  Settings, Film, Database, FileText, Globe
-} from 'lucide-react';
+import { Users, HardDrive, Activity, Settings, Film, Database, FileText, Globe, Wrench, AlertTriangle, PlayCircle } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { adminService } from '../../services/adminService';
 
@@ -11,16 +8,18 @@ const AdminDashboard = () => {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const [stats, setStats] = useState<any>(null);
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
 
   useEffect(() => {
     const fetchStats = async () => {
       try {
         const data = await adminService.getStats();
         setStats(data);
+        setLoadFailed(false);
       } catch (error) {
-        console.error("Failed to fetch admin stats. Check network tab.", error);
-        // Fallback for stats
-        setStats({ users: 0, libraries: 0, mediaItems: 0, storage: "Error", recentActivity: [] });
+        console.error('Failed to fetch admin stats', error);
+        // Keep the last good numbers on screen; say the server can't be reached
+        setLoadFailed(true);
       } finally {
         setLoading(false);
       }
@@ -36,12 +35,15 @@ const AdminDashboard = () => {
     return <div className="p-8 text-white">Loading dashboard...</div>;
   }
 
+  const issues: string[] = stats?.healthIssues || [];
+  const healthy = !loadFailed && issues.length === 0;
+
   return (
-    <div className="p-8 max-w-7xl mx-auto space-y-8">
+    <div className="p-4 sm:p-8 max-w-7xl mx-auto space-y-8">
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold bg-gradient-to-r from-apple-blue to-purple-500 bg-clip-text text-transparent tracking-wide">
+          <h1 className="text-2xl sm:text-3xl font-bold bg-gradient-to-r from-apple-blue to-purple-500 bg-clip-text text-transparent tracking-wide">
             Cineora Admin
           </h1>
           <p className="text-gray-400 mt-1">System overview and management</p>
@@ -53,21 +55,42 @@ const AdminDashboard = () => {
               <span className="font-mono">{stats.localIp}:{window.location.port}</span>
             </div>
           )}
-          <div className="flex items-center gap-2 px-4 py-2 bg-white/5 rounded-full border border-white/10 text-sm text-green-400">
-            <div className="w-2 h-2 rounded-full bg-green-500 animate-pulse" />
-            {stats?.systemHealth || "System Optimal"}
+          <div
+            role="status"
+            className={`flex items-center gap-2 px-4 py-2 bg-white/5 rounded-full border border-white/10 text-sm whitespace-nowrap ${healthy ? 'text-green-400' : 'text-amber-400'}`}
+          >
+            <div className={`w-2 h-2 rounded-full ${healthy ? 'bg-green-500 animate-pulse' : 'bg-amber-500'}`} />
+            {loadFailed ? "Can't reach the server" : stats?.systemHealth}
           </div>
         </div>
       </div>
 
+      {!loadFailed && issues.length > 0 && (
+        <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/20">
+          <p className="flex items-center gap-2 text-sm font-medium text-amber-300 mb-2">
+            <AlertTriangle size={16} aria-hidden="true" /> Needs attention
+          </p>
+          <ul className="list-disc pl-6 space-y-1 text-sm text-amber-100/80">
+            {issues.map(issue => <li key={issue}>{issue}</li>)}
+          </ul>
+        </div>
+      )}
+
       {/* Stats Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-6">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4 sm:gap-6">
         <StatCard
           title="Total Users"
           value={stats?.users || 0}
           trend="Active"
           icon={Users}
           color="blue"
+        />
+        <StatCard
+          title="Now Playing"
+          value={stats?.activeStreams || 0}
+          trend={stats?.transcoding ? `${stats.transcoding} converting` : 'Streams'}
+          icon={PlayCircle}
+          color="sky"
         />
         <StatCard
           title="Storage Used"
@@ -126,6 +149,13 @@ const AdminDashboard = () => {
               gradient="from-emerald-500/20 to-green-500/20"
             />
             <ActionCard
+              to="/admin/tools"
+              title="Media Tools"
+              description="Fix matches, rescan, clean up deleted files"
+              icon={Wrench}
+              gradient="from-sky-500/20 to-indigo-500/20"
+            />
+            <ActionCard
               to="/admin/logs"
               title="System Logs"
               description="View error logs and activity history"
@@ -159,27 +189,39 @@ const AdminDashboard = () => {
   );
 };
 
+// Fixed class names: Tailwind only ships classes it can see in the source, so
+// template-built ones like `bg-${color}-500/20` silently had no colour
+const STAT_COLORS: Record<string, { icon: string; glow: string }> = {
+  blue: { icon: 'text-blue-400', glow: 'bg-blue-500/10' },
+  purple: { icon: 'text-purple-400', glow: 'bg-purple-500/10' },
+  orange: { icon: 'text-orange-400', glow: 'bg-orange-500/10' },
+  pink: { icon: 'text-pink-400', glow: 'bg-pink-500/10' },
+  emerald: { icon: 'text-emerald-400', glow: 'bg-emerald-500/10' },
+  sky: { icon: 'text-sky-400', glow: 'bg-sky-500/10' },
+};
+
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-const StatCard = ({ title, value, trend, icon: Icon, color }: any) => (
-  <motion.div
-    whileHover={{ y: -2 }}
-    className="bg-white/5 border border-white/10 rounded-2xl p-6 backdrop-blur-sm relative overflow-hidden group"
-  >
-    <div className={`absolute -right-4 -top-4 w-24 h-24 bg-${color}-500/10 rounded-full blur-2xl group-hover:bg-${color}-500/20 transition-all`} />
-    <div className="flex justify-between items-start mb-4 relative z-10">
-      <div className={`p-3 rounded-xl bg-${color}-500/20 text-${color}-400`}>
-        <Icon size={20} />
+const StatCard = ({ title, value, trend, icon: Icon, color }: any) => {
+  const c = STAT_COLORS[color] || STAT_COLORS.blue;
+  return (
+    <motion.div
+      whileHover={{ y: -2 }}
+      className="bg-white/5 border border-white/10 rounded-2xl p-5 backdrop-blur-sm relative overflow-hidden"
+    >
+      <div className={`absolute -right-4 -top-4 w-24 h-24 rounded-full blur-2xl ${c.glow}`} />
+      <div className="flex justify-between items-start gap-2 mb-4 relative z-10">
+        <Icon size={22} strokeWidth={1.75} className={`shrink-0 ${c.icon}`} aria-hidden="true" />
+        <span className="text-xs font-medium text-gray-300 bg-white/5 px-2 py-1 rounded-lg whitespace-nowrap truncate">
+          {trend}
+        </span>
       </div>
-      <span className="flex items-center gap-1 text-xs font-medium text-green-400 bg-green-500/10 px-2 py-1 rounded-lg">
-        {trend}
-      </span>
-    </div>
-    <div className="relative z-10">
-      <h3 className="text-gray-400 text-sm font-medium">{title}</h3>
-      <p className="text-2xl font-bold text-white mt-1">{value}</p>
-    </div>
-  </motion.div>
-);
+      <div className="relative z-10">
+        <h3 className="text-gray-400 text-sm font-medium">{title}</h3>
+        <p className="text-2xl font-bold text-white mt-1 truncate">{value}</p>
+      </div>
+    </motion.div>
+  );
+};
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const ActionCard = ({ to, title, description, icon: Icon, gradient }: any) => (
@@ -187,13 +229,11 @@ const ActionCard = ({ to, title, description, icon: Icon, gradient }: any) => (
     <motion.div
       whileHover={{ scale: 1.02 }}
       whileTap={{ scale: 0.98 }}
-      className={`relative overflow-hidden rounded-2xl border border-white/10 p-6 h-full transition-all duration-300 hover:border-white/20`}
+      className="group relative overflow-hidden rounded-2xl border border-white/10 p-5 sm:p-6 h-full transition-all duration-300 hover:border-white/20"
     >
       <div className={`absolute inset-0 bg-gradient-to-br ${gradient} opacity-0 group-hover:opacity-100 transition-opacity`} />
       <div className="relative z-10 flex items-start gap-4">
-        <div className="p-3 bg-white/10 rounded-xl text-white">
-          <Icon size={24} />
-        </div>
+        <Icon size={24} strokeWidth={1.75} className="text-white shrink-0 mt-0.5" aria-hidden="true" />
         <div>
           <h3 className="font-semibold text-white text-lg">{title}</h3>
           <p className="text-gray-400 text-sm mt-1">{description}</p>
