@@ -58,4 +58,33 @@ api.interceptors.request.use(
   (error) => Promise.reject(error)
 );
 
+// Messages the backend's auth middleware sends when the session itself is no
+// longer valid (expired or tampered token, deleted account). Other 401s, such
+// as a wrong PIN or "Google Photos not connected", must not sign the user out.
+const SESSION_EXPIRED_MESSAGES = [
+  'Not authorized, token failed',
+  'Not authorized, no token',
+  'User not found',
+];
+
+api.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    const status = error?.response?.status;
+    const message = error?.response?.data?.message;
+    const url: string = error?.config?.url || '';
+    const isAuthEndpoint = url.includes('/auth/');
+
+    if (status === 401 && !isAuthEndpoint && SESSION_EXPIRED_MESSAGES.includes(message)) {
+      // Without this, an expired token leaves every page stuck on empty or failed states
+      localStorage.removeItem('token');
+      localStorage.removeItem('user');
+      if (window.location.pathname !== '/login') {
+        window.location.href = '/login';
+      }
+    }
+    return Promise.reject(error);
+  }
+);
+
 export default api;

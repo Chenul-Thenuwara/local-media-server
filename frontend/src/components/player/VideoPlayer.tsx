@@ -54,6 +54,7 @@ export default function VideoPlayer({ mediaId, onClose, title, posterPath, tmdbI
   const [muted, setMuted] = useState(false);
   const [showControls, setShowControls] = useState(true);
   const [fullscreen, setFullscreen] = useState(false);
+  const [playbackError, setPlaybackError] = useState<string | null>(null);
 
   const controlsTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [isVolAnimating, setIsVolAnimating] = useState(false);
@@ -89,13 +90,14 @@ export default function VideoPlayer({ mediaId, onClose, title, posterPath, tmdbI
     const trackHistory = async () => {
       try {
         await api.post('/history', {
-          mediaId: tmdbId ? undefined : mediaId, // Only send mediaId if local
+          // Always keep the local file id: History opens it to play again.
+          // Without it, a local movie with a TMDB match reopened as a TMDB page with no Play button.
+          mediaId,
           tmdbId,
           mediaType,
           title,
           posterPath
         });
-        console.log('Added to history');
       } catch (err) {
         console.error('Failed to track history', err);
       }
@@ -192,21 +194,29 @@ export default function VideoPlayer({ mediaId, onClose, title, posterPath, tmdbI
 
   const toggleFullscreen = useCallback(() => {
     if (!document.fullscreenElement) {
-      playerRef.current?.requestFullscreen();
-      setFullscreen(true);
+      playerRef.current?.requestFullscreen().catch(console.error);
     } else {
-      document.exitFullscreen();
-      setFullscreen(false);
+      document.exitFullscreen().catch(console.error);
     }
   }, []);
 
+  // Keep the icon right when fullscreen ends some other way (Esc, browser UI)
+  useEffect(() => {
+    const onChange = () => setFullscreen(!!document.fullscreenElement);
+    document.addEventListener('fullscreenchange', onChange);
+    return () => document.removeEventListener('fullscreenchange', onChange);
+  }, []);
+
+  // Auto-play once per source. This used to live in the keyboard effect, which
+  // re-runs whenever the parent passes a new onClose, so a paused video restarted.
+  useEffect(() => {
+    videoRef.current?.play().catch(() => {
+      // Autoplay can be blocked by the browser; the play button still works
+    });
+  }, [streamUrl]);
+
   // Keyboard Event Listener
   useEffect(() => {
-    // Auto-play
-    if (videoRef.current) {
-      videoRef.current.play().catch(console.error);
-    }
-
     const onKeyDown = (e: KeyboardEvent) => {
       handleActivity();
       switch (e.key) {
@@ -232,13 +242,17 @@ export default function VideoPlayer({ mediaId, onClose, title, posterPath, tmdbI
     // Check for Up Next Trigger
     if (duration > 0 && time > 0) {
       const remaining = duration - time;
-      if (remaining < 300 && !hasShownNextUp && !showNextUp && nextUpMedia) {
-        console.log('Showing Up Next');
+      // Credits-length window: 5 min for a film, 10% for shorter videos.
+      // A flat 5 minutes showed "Up Next" right at the start of anything under 5 minutes.
+      const threshold = Math.min(300, duration * 0.1);
+      if (remaining < threshold && !hasShownNextUp && !showNextUp && nextUpMedia) {
         setShowNextUp(true);
         setHasShownNextUp(true);
       }
     }
   }, [duration, hasShownNextUp, showNextUp, nextUpMedia]);
+
+  const progressPct = duration > 0 ? (currentTime / duration) * 100 : 0;
 
   return (
     <div
@@ -252,12 +266,31 @@ export default function VideoPlayer({ mediaId, onClose, title, posterPath, tmdbI
         src={streamUrl}
         className="w-full h-full object-contain"
         onTimeUpdate={handleTimeUpdate}
-        onLoadedMetadata={(e) => setDuration(e.currentTarget.duration)}
+        onLoadedMetadata={(e) => {
+          setDuration(e.currentTarget.duration);
+          setPlaybackError(null);
+        }}
         onPlay={() => setPlaying(true)}
         onPause={() => setPlaying(false)}
         onClick={togglePlay}
         onEnded={() => setPlaying(false)}
+        onError={() => setPlaybackError(
+          "This video can't be played. The file may be missing from the server, or its format isn't supported by your browser."
+        )}
       />
+
+      {/* Playback error (stream 403/404 or unsupported codec) instead of a silent black screen */}
+      {playbackError && (
+        <div className="absolute inset-0 z-40 flex flex-col items-center justify-center gap-6 bg-black/80 p-8 text-center">
+          <p className="max-w-md text-lg text-gray-200">{playbackError}</p>
+          <button
+            onClick={onClose}
+            className="px-6 py-3 rounded-xl bg-white text-black font-semibold hover:bg-gray-200 transition-colors"
+          >
+            Close player
+          </button>
+        </div>
+      )}
 
       {/* Seek Feedback Overlay */}
       {seekFeedback && (
@@ -286,11 +319,13 @@ export default function VideoPlayer({ mediaId, onClose, title, posterPath, tmdbI
         <div className="absolute inset-0 z-50 flex items-center justify-end bg-black/80 backdrop-blur-sm animate-in fade-in duration-500">
           {/* Background Image with Gradient */}
           <div className="absolute inset-0 z-0 opacity-40">
-            <img
-              src={`https://image.tmdb.org/t/p/original${nextUpMedia.backdropPath}`}
-              alt=""
-              className="w-full h-full object-cover"
-            />
+            {nextUpMedia.backdropPath && (
+              <img
+                src={`https://image.tmdb.org/t/p/original${nextUpMedia.backdropPath}`}
+                alt=""
+                className="w-full h-full object-cover"
+              />
+            )}
             <div className="absolute inset-0 bg-gradient-to-l from-black via-black/80 to-transparent" />
           </div>
 
@@ -307,10 +342,11 @@ export default function VideoPlayer({ mediaId, onClose, title, posterPath, tmdbI
 
             <div className="flex items-center gap-4 mt-4">
               <button
-                onClick={onClose}
+                // Dismiss the prompt and keep watching; this used to close the whole player
+                onClick={() => setShowNextUp(false)}
                 className="px-8 py-4 rounded-xl font-semibold text-white/80 hover:text-white hover:bg-white/10 transition-all"
               >
-                Cancel
+                Keep watching
               </button>
               <button
                 onClick={() => {
@@ -343,7 +379,8 @@ export default function VideoPlayer({ mediaId, onClose, title, posterPath, tmdbI
             onChange={handleSeek}
             className="w-full h-1.5 bg-white/20 rounded-full appearance-none cursor-pointer [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-3 [&::-webkit-slider-thumb]:h-3 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-red-600 transition-all hover:h-2"
             style={{
-              background: `linear-gradient(to right, #dc2626 ${(currentTime / duration) * 100}%, rgba(255,255,255,0.2) ${(currentTime / duration) * 100}%)`
+              // duration is 0 until metadata loads; 0/0 gave "NaN%" and no track background
+              background: `linear-gradient(to right, #dc2626 ${progressPct}%, rgba(255,255,255,0.2) ${progressPct}%)`
             }}
           />
         </div>

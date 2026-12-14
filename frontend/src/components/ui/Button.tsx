@@ -16,7 +16,8 @@ const Button = forwardRef<HTMLButtonElement, ButtonProps>(
           {
             'bg-apple-blue text-white hover:bg-blue-600 shadow-sm': variant === 'primary',
             'bg-apple-gray text-apple-dark hover:bg-gray-200': variant === 'secondary',
-            'hover:bg-apple-gray text-apple-dark': variant === 'ghost',
+            // Dark UI: a light hover background made the (white) label unreadable
+            'text-gray-300 hover:bg-white/10 hover:text-white': variant === 'ghost',
             'bg-apple-glass backdrop-blur-md text-apple-dark hover:bg-white/90 shadow-sm': variant === 'glass',
             'h-8 px-4 text-sm': size === 'sm',
             'h-10 px-6 text-[15px]': size === 'md',

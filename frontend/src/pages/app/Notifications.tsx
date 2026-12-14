@@ -324,7 +324,7 @@ export default function Notifications() {
     }).catch(() => setMusicError(true)).finally(() => setAlbumsLoading(false));
 
     // Spotify Tracks (use existing /spotify/search)
-    api.get('/spotify/search?q=top+hits+2026&type=track&limit=10').then(res => {
+    api.get(`/spotify/search?q=top+hits+${new Date().getFullYear()}&type=track&limit=10`).then(res => {
       const items = res.data?.tracks?.items || [];
       setTracks(items);
     }).catch(() => {}).finally(() => setTracksLoading(false));

@@ -21,11 +21,12 @@ interface Library {
   _id: string;
   name: string;
   path: string;
-  type: 'movies' | 'tv';
+  type: 'movie' | 'tv' | 'music' | 'photo' | 'auto';
 }
 
 interface SearchResult {
   _id: string;
+  tmdbId?: number;
   title: string;
   posterPath?: string;
   mediaType: 'movie' | 'tv';
@@ -37,6 +38,8 @@ export default function Home() {
   const navigate = useNavigate();
   const [libraries, setLibraries] = useState<Library[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+  const [setupError, setSetupError] = useState('');
 
   // Dashboard Data
   const [featured, setFeatured] = useState<Movie | null>(null);
@@ -49,6 +52,9 @@ export default function Home() {
   const [isSearching, setIsSearching] = useState(false);
   const [showDropdown, setShowDropdown] = useState(false);
   const searchTimeout = useRef<ReturnType<typeof setTimeout>>(undefined);
+  // Only the newest search may update the dropdown: a slow earlier response
+  // must not overwrite the results for what the user typed since
+  const searchSeq = useRef(0);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
   // Close dropdown when clicking outside
@@ -70,14 +76,17 @@ export default function Home() {
     }
 
     setIsSearching(true);
-    console.log(`Performing search for: "${query}"`);
+    const seq = ++searchSeq.current;
 
     try {
-      // Run requests in parallel but handle errors individually
+      // Run requests in parallel but handle errors individually.
+      // Encode the query: "Fast & Furious" would otherwise be cut at the '&'.
+      const q = encodeURIComponent(query);
       const [localRes, globalRes] = await Promise.allSettled([
-        api.get(`/search?q=${query}`),
-        api.get(`/tmdb/search?q=${query}`)
+        api.get(`/search?q=${q}`),
+        api.get(`/tmdb/search?q=${q}`)
       ]);
+      if (seq !== searchSeq.current) return;
 
       let combinedResults: SearchResult[] = [];
 
@@ -91,20 +100,22 @@ export default function Home() {
         releaseDate?: string;
       }
 
+      // Shape returned by the backend's /tmdb/search (already normalised)
       interface TmdbSearchItem {
-        id: number;
+        tmdbId: number;
         title?: string;
-        name?: string;
-        poster_path?: string;
-        media_type?: 'movie' | 'tv';
-        release_date?: string;
-        first_air_date?: string;
+        posterPath?: string;
+        mediaType?: 'movie' | 'tv';
+        releaseDate?: string;
       }
 
       // Process Local Results
       if (localRes.status === 'fulfilled') {
 
-        const localItems: SearchResult[] = (localRes.value.data as LocalSearchItem[]).map((item) => ({
+        const localItems: SearchResult[] = (localRes.value.data as LocalSearchItem[])
+          // Music and photos have no detail page to open from here
+          .filter((item) => item.type === 'movie' || item.type === 'movies' || item.type === 'tv')
+          .map((item) => ({
           _id: item._id,
           title: item.title || item.filename,
           posterPath: item.posterPath,
@@ -120,15 +131,18 @@ export default function Home() {
       // Process Global Results
       if (globalRes.status === 'fulfilled') {
 
-        const results = globalRes.value.data.results || [];
-        const globalItems: SearchResult[] = (results as TmdbSearchItem[])
+        // The backend returns an array here, not TMDB's raw { results } object
+        const data = globalRes.value.data;
+        const results: TmdbSearchItem[] = Array.isArray(data) ? data : (data?.results || []);
+        const globalItems: SearchResult[] = results
           .slice(0, 5)
           .map((item) => ({
-            _id: item.id.toString(),
-            title: item.title || item.name || 'Unknown',
-            posterPath: item.poster_path,
-            mediaType: item.media_type || 'movie',
-            releaseDate: item.release_date || item.first_air_date,
+            _id: `tmdb-${item.tmdbId}`,
+            tmdbId: item.tmdbId,
+            title: item.title || 'Unknown',
+            posterPath: item.posterPath,
+            mediaType: item.mediaType || 'movie',
+            releaseDate: item.releaseDate,
             isTmdb: true
           }));
         combinedResults = [...combinedResults, ...globalItems];
@@ -136,14 +150,24 @@ export default function Home() {
         console.error('Global search failed:', globalRes.reason);
       }
 
-      console.log(`Found ${combinedResults.length} combined results`);
       setSearchResults(combinedResults);
       setShowDropdown(combinedResults.length > 0);
     } catch (error) {
       console.error('Critical instant search error', error);
     } finally {
-      setIsSearching(false);
+      if (seq === searchSeq.current) setIsSearching(false);
     }
+  };
+
+  const openSearchResult = (item: SearchResult) => {
+    // TMDB results need the TMDB route; /media/:id only knows local media ids
+    navigate(item.isTmdb ? `/media/tmdb/${item.mediaType}/${item.tmdbId}` : `/media/${item._id}`);
+    setShowDropdown(false);
+  };
+
+  const goToFullSearch = () => {
+    navigate(`/search?q=${encodeURIComponent(searchQuery)}`);
+    setShowDropdown(false);
   };
 
   const handleSearchInput = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -208,6 +232,7 @@ export default function Home() {
   }, []);
 
   const checkLibraries = useCallback(async () => {
+    setLoadError(false);
     try {
       const res = await api.get('/libraries');
       setLibraries(res.data);
@@ -215,7 +240,9 @@ export default function Home() {
         fetchDashboardData();
       }
     } catch (err) {
+      // Server unreachable is not the same as "no libraries yet": don't show the setup wizard
       console.error('Failed to fetch libraries', err);
+      setLoadError(true);
     } finally {
       setLoading(false);
     }
@@ -228,6 +255,7 @@ export default function Home() {
   const handleAddLibrary = async (e: React.FormEvent) => {
     e.preventDefault();
     setSetupLoading(true);
+    setSetupError('');
     try {
       await api.post('/libraries', {
         name: setupName,
@@ -238,29 +266,39 @@ export default function Home() {
       await checkLibraries();
     } catch (err) {
       console.error('Failed to create library', err);
-      confirm('Failed to add folder');
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      setSetupError((err as any)?.response?.data?.message || 'Failed to add folder');
     } finally {
       setSetupLoading(false);
     }
   };
 
-  const triggerRefresh = async (type: 'movies' | 'tv') => {
-    const targetLibs = libraries.filter(l => l.type === type);
+  const triggerRefresh = async (type: 'movie' | 'tv') => {
+    // Most libraries are 'auto' (mixed content), so include those as well as exact matches
+    const targetLibs = libraries.filter(l => l.type === type || l.type === 'auto');
     if (targetLibs.length === 0) return;
 
-    // Refresh all libraries of this type
-    await Promise.all(targetLibs.map(lib => api.post(`/libraries/${lib._id}/refresh`)));
+    await Promise.allSettled(targetLibs.map(lib => api.post(`/libraries/${lib._id}/refresh`)));
     setTimeout(fetchDashboardData, 2000);
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Enter') {
-      navigate(`/search?q=${searchQuery}`);
-      setShowDropdown(false);
+      goToFullSearch();
     }
   };
 
   if (loading) return <div className="h-full flex items-center justify-center text-gray-500">Loading...</div>;
+
+  if (loadError) {
+    return (
+      <div className="h-full flex flex-col items-center justify-center gap-4 p-6 text-center">
+        <p className="text-lg text-gray-300">Can't reach your media server.</p>
+        <p className="text-sm text-gray-500 max-w-sm">Make sure the desktop app is running, then try again.</p>
+        <Button onClick={() => { setLoading(true); checkLibraries(); }}>Try again</Button>
+      </div>
+    );
+  }
 
   // EMPTY STATE: Show Setup Wizard
   // EMPTY STATE: Show Setup Wizard
@@ -308,6 +346,11 @@ export default function Home() {
           </div>
 
           <form onSubmit={handleAddLibrary} className="bg-black/40 backdrop-blur-xl p-6 rounded-[24px] border border-white/10 space-y-5 text-left shadow-2xl ring-1 ring-white/5">
+            {setupError && (
+              <div className="p-3 text-sm text-red-400 bg-red-500/10 border border-red-500/20 rounded-xl text-center">
+                {setupError}
+              </div>
+            )}
             <div className="space-y-1.5">
               <label className="text-xs font-semibold text-gray-300 ml-1 uppercase tracking-wider">Library Name</label>
               <Input
@@ -367,11 +410,16 @@ export default function Home() {
       {/* Hero Section */}
       <div className="relative h-[60vh] md:h-[70vh] w-full overflow-hidden shrink-0 z-10">
         <div className="absolute inset-0">
-          <img
-            src={`https://image.tmdb.org/t/p/original${featured.backdrop_path}`}
-            alt={featured.title}
-            className="w-full h-full object-cover"
-          />
+          {featured.backdrop_path ? (
+            <img
+              src={`https://image.tmdb.org/t/p/original${featured.backdrop_path}`}
+              alt={featured.title}
+              className="w-full h-full object-cover"
+            />
+          ) : (
+            // No backdrop (fallback hero or missing art): avoid a broken image
+            <div className="w-full h-full bg-gradient-to-br from-gray-900 via-black to-blue-950/40" />
+          )}
           {/* Gradient overlay for text readability */}
           <div className="absolute inset-0 bg-gradient-to-t from-black via-black/40 to-transparent" />
           <div className="absolute inset-0 bg-gradient-to-r from-black/80 via-transparent to-transparent" />
@@ -394,6 +442,7 @@ export default function Home() {
             {featured.overview}
           </motion.p>
 
+          {featured.id !== 0 && (
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
@@ -409,6 +458,7 @@ export default function Home() {
               More Info
             </Button>
           </motion.div>
+          )}
         </div>
       </div>
 
@@ -444,10 +494,7 @@ export default function Home() {
                   {searchResults.map((item) => (
                     <div
                       key={`${item.isTmdb ? 'tmdb' : 'local'}-${item._id}`}
-                      onClick={() => {
-                        navigate(`/media/${item._id}`);
-                        setShowDropdown(false);
-                      }}
+                      onClick={() => openSearchResult(item)}
                       className="flex items-center gap-3 p-2 rounded-xl hover:bg-white/10 cursor-pointer transition-colors group"
                     >
                       <div className="w-10 h-14 bg-gray-800 rounded-md overflow-hidden shrink-0">
@@ -470,7 +517,7 @@ export default function Home() {
                   ))}
                 </div>
                 <div
-                  onClick={() => navigate(`/search?q=${searchQuery}`)}
+                  onClick={goToFullSearch}
                   className="p-3 text-center text-xs font-medium text-apple-blue border-t border-white/5 hover:bg-white/5 cursor-pointer transition-colors"
                 >
                   View all results for "{searchQuery}"
@@ -487,7 +534,7 @@ export default function Home() {
           <MediaRow
             title="Recent Movies"
             items={recentMovies}
-            onRefresh={() => triggerRefresh('movies')}
+            onRefresh={() => triggerRefresh('movie')}
           />
         )}
 
