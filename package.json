@@ -11,8 +11,8 @@
     "build:backend": "cd backend && npm run build",
     "build": "npm run build:frontend && npm run build:backend",
     "vercel-build": "cd frontend && npm install && npm run build",
-    "pack": "npm run build && electron-builder --dir",
-    "dist": "npm run build && electron-builder"
+    "pack": "npm run build && node scripts/stage-backend.js && electron-builder --dir",
+    "dist": "npm run build && node scripts/stage-backend.js && electron-builder"
   },
   "devDependencies": {
     "concurrently": "^8.2.2",
@@ -36,20 +36,23 @@
       "output": "dist"
     },
     "files": [
-      "main.js",
-      "backend/dist/**/*",
-      "backend/package.json",
-      "backend/node_modules/**/*",
-      "frontend/dist/**/*"
-    ],
-    "asarUnpack": [
-      "**/ffprobe-static/**",
-      "**/ffmpeg-static/**"
+      "main.js"
     ],
     "win": {
       "target": [
         "nsis"
-      ]
-    }
+      ],
+      "signAndEditExecutable": false
+    },
+    "extraResources": [
+      {
+        "from": "build/backend",
+        "to": "backend"
+      },
+      {
+        "from": "frontend/dist",
+        "to": "frontend/dist"
+      }
+    ]
   }
 }

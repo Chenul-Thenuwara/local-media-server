@@ -8,7 +8,9 @@ import ffmpeg from 'fluent-ffmpeg';
 // @ts-ignore
 import ffprobeStatic from 'ffprobe-static';
 
-ffmpeg.setFfprobePath(ffprobeStatic.path);
+// In the packaged desktop app the binary is unpacked next to app.asar (see asarUnpack in the
+// root package.json): a path inside the archive can't be executed
+ffmpeg.setFfprobePath(ffprobeStatic.path.replace(/app\.asar([\\/])/, 'app.asar.unpacked$1'));
 
 const VIDEO_EXTENSIONS = new Set(['.mp4', '.mkv', '.avi', '.mov', '.webm', '.m4v', '.flv']);
 const MUSIC_EXTENSIONS = new Set(['.mp3', '.flac', '.aac', '.m4a', '.ogg', '.wav', '.wma', '.opus']);
