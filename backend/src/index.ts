@@ -70,7 +70,9 @@ app.use(cors());
 app.use(express.json());
 
 app.use((req, res, next) => {
-  console.log(`[${new Date().toISOString()}] ${req.method} ${req.originalUrl} from ${req.headers.origin || 'unknown origin'}`);
+  // Stream URLs carry the login token as ?token=; never write it to the log
+  const safeUrl = req.originalUrl.replace(/([?&]token=)[^&]*/gi, '$1[redacted]');
+  console.log(`[${new Date().toISOString()}] ${req.method} ${safeUrl} from ${req.headers.origin || 'unknown origin'}`);
   next();
 });
 
@@ -86,8 +88,10 @@ app.get(['/health', '/api/health'], (req: Request, res: Response) => {
 });
 
 app.use(express.static(path.join(__dirname, '../../frontend/dist')));
+// SPA fallback: every non-API path is a client route. /media/:id is one of them
+// (the detail page), so it must not be excluded, or reloading a detail page 404s.
 app.use((req: Request, res: Response, next) => {
-  if (req.path.startsWith('/api/') || req.path.startsWith('/media/')) return next();
+  if (req.method !== 'GET' || req.path.startsWith('/api/')) return next();
   res.sendFile(path.join(__dirname, '../../frontend/dist/index.html'));
 });
 

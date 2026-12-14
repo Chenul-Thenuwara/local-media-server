@@ -20,7 +20,19 @@ export const getWatchlist = async (req: Request, res: Response) => {
 // Add to Watchlist
 export const addToWatchlist = async (req: Request, res: Response): Promise<void> => {
   try {
-    const { mediaId, tmdbId, mediaType, title, posterPath } = req.body;
+    const { mediaId, mediaType, title, posterPath } = req.body;
+    // The frontend sometimes sends the TMDB id as a string; compare and store it as a number
+    const tmdbId = req.body.tmdbId !== undefined && req.body.tmdbId !== null && req.body.tmdbId !== ''
+      ? Number(req.body.tmdbId)
+      : undefined;
+    if (tmdbId !== undefined && !Number.isInteger(tmdbId)) {
+      res.status(400).json({ message: 'Invalid TMDB id' });
+      return;
+    }
+    if (mediaType && !['movie', 'tv'].includes(mediaType)) {
+      res.status(400).json({ message: 'mediaType must be movie or tv' });
+      return;
+    }
     // @ts-ignore
     const userId = req.user.id;
 

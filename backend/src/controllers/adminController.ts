@@ -2,21 +2,23 @@ import { Request, Response } from 'express';
 import os from 'os';
 import User from '../models/User';
 import Library from '../models/Library';
+import History from '../models/History';
 import Media from '../models/Media';
+import { getOwnerId } from '../utils/libraryAccess';
 
 export const getSystemStats = async (req: Request, res: Response) => {
   try {
-    // @ts-ignore
-    const currentUserId = req.user.id;
+    // A managed admin profile manages its owner's server, so scope everything to the owner
+    const ownerId = getOwnerId(req.user);
 
-    // Count only users managed by this user (+ themselves)
+    // Count the owner and the profiles they manage
     const userCount = await User.countDocuments({
-      $or: [{ _id: currentUserId }, { managedBy: currentUserId }]
+      $or: [{ _id: ownerId }, { managedBy: ownerId }]
     });
 
-    // Only look at THIS user's libraries on THIS device (same filter as libraryController)
+    // Only the owner's libraries on THIS device (same filter as libraryController)
     const deviceQuery = process.env.DEVICE_ID ? { deviceId: process.env.DEVICE_ID } : {};
-    const libraries = await Library.find({ userId: currentUserId, ...deviceQuery }, 'name type createdAt');
+    const libraries = await Library.find({ userId: ownerId, ...deviceQuery }, 'name type createdAt');
     const libraryIds = libraries.map(lib => lib._id);
     const libraryCount = libraries.length;
 
@@ -112,32 +114,45 @@ export const getSystemStats = async (req: Request, res: Response) => {
     });
   } catch (error) {
     console.error('Error fetching admin stats:', error);
-    res.status(500).json({ message: 'Error fetching stats', error });
+    res.status(500).json({ message: 'Error fetching stats' });
   }
 };
 
 
 export const getUsers = async (req: Request, res: Response) => {
   try {
-    // @ts-ignore
-    const currentUserId = req.user.id;
+    const ownerId = getOwnerId(req.user);
 
     const users = await User.find({
       $or: [
-        { _id: currentUserId },
-        { managedBy: currentUserId }
+        { _id: ownerId },
+        { managedBy: ownerId }
       ]
-    }, '-password -pin').sort({ createdAt: -1 });
+    }, '-password -pin -googleRefreshToken -spotifyAccessToken -spotifyRefreshToken').sort({ createdAt: -1 });
 
     res.json(users);
   } catch (error) {
-    res.status(500).json({ message: 'Error fetching users', error });
+    res.status(500).json({ message: 'Error fetching users' });
   }
 };
 
 export const createUser = async (req: Request, res: Response) => {
   try {
     const { name, email, password, managed, pin, permissions, role } = req.body;
+
+    if (!name || typeof name !== 'string' || !name.trim()) {
+      return res.status(400).json({ message: 'Name is required' });
+    }
+    if (role && !['admin', 'viewer', 'guest'].includes(role)) {
+      return res.status(400).json({ message: 'Invalid role' });
+    }
+    if (pin !== undefined && pin !== null && pin !== '' && !/^\d{4}$/.test(String(pin))) {
+      return res.status(400).json({ message: 'PIN must be exactly 4 digits' });
+    }
+    // An unmanaged account needs credentials, and would not show up in this admin's user list
+    if (!managed && (!email || !password)) {
+      return res.status(400).json({ message: 'Email and password are required for a non-managed account' });
+    }
 
     // Check if user exists (only if email is provided)
     if (email) {
@@ -151,8 +166,9 @@ export const createUser = async (req: Request, res: Response) => {
     const userData: any = {
       name,
       password,
-      managedBy: managed ? (req as any).user._id : undefined,
-      pin: managed && pin ? pin : undefined,
+      // Profiles always hang off the owner account, also when a managed admin creates them
+      managedBy: managed ? getOwnerId(req.user) : undefined,
+      pin: managed && pin ? String(pin) : undefined,
       role: role || 'viewer', // Use provided role or default to viewer
       permissions: managed ? permissions : undefined
     };
@@ -197,29 +213,27 @@ export const deleteUser = async (req: Request, res: Response) => {
       return res.status(404).json({ message: 'User not found' });
     }
 
-    // Only allow deleting managed users or if the current user is a server owner (not managed by anyone)
-    // @ts-ignore
-    const isOwner = !req.user.managedBy;
-    const isManagedByCurrent = userToDelete.managedBy?.toString() === currentUserId.toString();
-
-    if (!isOwner && !isManagedByCurrent) {
+    // Only profiles managed by this account can be deleted. Being an unmanaged
+    // admin is not enough: the database is shared, and other accounts' users are off limits.
+    if (userToDelete.managedBy?.toString() !== getOwnerId(req.user)) {
       return res.status(403).json({ message: 'Not authorized to delete this user' });
     }
 
-    // Cascade delete user libraries and media
+    // Cascade delete user libraries, media and watch history
     const userLibs = await Library.find({ userId: id });
     const libIds = userLibs.map(l => l._id);
     if (libIds.length > 0) {
       await Media.deleteMany({ libraryId: { $in: libIds } });
       await Library.deleteMany({ userId: id });
     }
+    await History.deleteMany({ userId: id });
 
     await User.findByIdAndDelete(id);
 
     res.json({ message: 'User and associated data deleted successfully' });
   } catch (error) {
     console.error('Delete User Error:', error);
-    res.status(500).json({ message: 'Error deleting user', error });
+    res.status(500).json({ message: 'Error deleting user' });
   }
 };
 
@@ -245,11 +259,8 @@ export const updateUserRole = async (req: Request, res: Response) => {
       return res.status(404).json({ message: 'User not found' });
     }
 
-    // @ts-ignore
-    const isOwner = !req.user.managedBy;
-    const isManagedByCurrent = userToUpdate.managedBy?.toString() === currentUserId.toString();
-
-    if (!isOwner && !isManagedByCurrent) {
+    // Only profiles managed by this account can be changed (see deleteUser)
+    if (userToUpdate.managedBy?.toString() !== getOwnerId(req.user)) {
       return res.status(403).json({ message: 'Not authorized to modify this user' });
     }
 
@@ -259,7 +270,7 @@ export const updateUserRole = async (req: Request, res: Response) => {
     res.json({ message: 'Role updated', role: userToUpdate.role });
   } catch (error) {
     console.error('Update Role Error:', error);
-    res.status(500).json({ message: 'Error updating role', error });
+    res.status(500).json({ message: 'Error updating role' });
   }
 };
 

@@ -37,7 +37,8 @@ const hydrateGoogleCredentials = async (req: any, res: any, next: any) => {
 router.post('/auth/callback', protect, async (req: any, res: any) => {
   try {
     const { code } = req.body;
-    const userId = req.user?.id || req.user?._id || req.body.userId;
+    // Only the authenticated user: never trust a userId from the request body
+    const userId = req.user?.id || req.user?._id;
     if (!code) return res.status(400).json({ error: 'No code provided' });
 
     const tokens = await googlePhotosService.authenticate(code);
@@ -53,7 +54,8 @@ router.post('/auth/callback', protect, async (req: any, res: any) => {
       }
     }
 
-    res.json(tokens);
+    // Keep the OAuth tokens on the server; the browser only needs to know it worked
+    res.json({ connected: true, hasRefreshToken: !!tokens.refresh_token });
   } catch (error) {
     console.error('Google Auth Error:', error);
     res.status(500).json({ error: (error as any).message || 'Authentication failed' });

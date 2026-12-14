@@ -16,6 +16,11 @@ export const addToHistory = async (req: Request, res: Response): Promise<void> =
       res.status(400).json({ message: 'Title is required' });
       return;
     }
+    if (!tmdbId && !mediaId) {
+      // Without either id the upsert below would match nothing and pile up duplicates
+      res.status(400).json({ message: 'tmdbId or mediaId is required' });
+      return;
+    }
 
     // Construct query to find existing entry
     const query = {
@@ -38,7 +43,7 @@ export const addToHistory = async (req: Request, res: Response): Promise<void> =
           title,
           posterPath,
           watchedAt: new Date(),
-          ...(progress && { progress }) // Only update progress if provided
+          ...(typeof progress === 'number' && { progress }) // Only update progress if provided (0 is valid)
         }
       },
       { new: true, upsert: true, setDefaultsOnInsert: true }
@@ -168,7 +173,12 @@ export const getHistory = async (req: Request, res: Response): Promise<void> => 
 export const getNextRecommendation = async (req: Request, res: Response): Promise<void> => {
   try {
     const { tmdbId } = req.params;
-    const { type = 'movie' } = req.query; // 'movie' or 'tv'
+    // Both values go into a TMDB URL path, so only accept known shapes
+    const type = req.query.type === 'tv' ? 'tv' : 'movie';
+    if (!/^\d+$/.test(String(tmdbId))) {
+      res.status(400).json({ message: 'Invalid TMDB id' });
+      return;
+    }
     const apiKey = process.env.TMDB_API_KEY;
 
     if (!apiKey) {
@@ -183,7 +193,7 @@ export const getNextRecommendation = async (req: Request, res: Response): Promis
 
     try {
       const { data: details } = await axios.get(detailsUrl);
-      currentGenres = details.genres.map((g: any) => g.id);
+      currentGenres = (details.genres || []).map((g: any) => g.id);
       if (details.belongs_to_collection) {
         collectionId = details.belongs_to_collection.id;
       }
