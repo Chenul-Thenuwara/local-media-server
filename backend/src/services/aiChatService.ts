@@ -8,9 +8,30 @@ import type { Readable } from 'stream';
 export const DEFAULT_MODEL = 'gemini-pro-latest';
 // The Pro alias can point at a preview model; if Google rejects it, fall back to Flash
 export const FALLBACK_MODEL = 'gemini-flash-latest';
+// Fastest, and the one with the most free-tier capacity (answers in about a second)
+export const LAST_RESORT_MODEL = 'gemini-flash-lite-latest';
 
 export const getGeminiModels = (): string[] =>
-  process.env.GEMINI_MODEL ? [process.env.GEMINI_MODEL] : [DEFAULT_MODEL, FALLBACK_MODEL];
+  process.env.GEMINI_MODEL ? [process.env.GEMINI_MODEL] : [DEFAULT_MODEL, FALLBACK_MODEL, LAST_RESORT_MODEL];
+
+// How long a model may take to start answering before we try the next one. On free-tier
+// keys Pro has no quota and Flash can take minutes, so the chat moves on instead of hanging.
+export const START_TIMEOUT_MS = 25_000;
+
+// Models that just failed are skipped for a while, so every message doesn't wait out the
+// same quota error or 25s timeout first. The last model in the list is always tried.
+const QUOTA_COOLDOWN_MS = 30 * 60_000;
+const SLOW_COOLDOWN_MS = 10 * 60_000;
+const modelCooldowns = new Map<string, number>();
+
+const coolDown = (model: string, ms: number) => modelCooldowns.set(model, Date.now() + ms);
+export const resetModelCooldowns = () => modelCooldowns.clear();
+
+export const getAvailableModels = (now = Date.now()): string[] => {
+  const all = getGeminiModels();
+  const usable = all.filter((m, i) => i === all.length - 1 || (modelCooldowns.get(m) || 0) <= now);
+  return usable;
+};
 
 export const MAX_MESSAGES = 40;
 export const MAX_USER_MESSAGE_CHARS = 4000;
@@ -94,7 +115,8 @@ export const streamGeminiChat = async (
   messages: ChatMessage[],
   topic: ChatTopic,
   onText: (text: string) => void,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  onModel?: (model: string) => void
 ): Promise<void> => {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) throw new Error('GEMINI_API_KEY is not configured');
@@ -110,9 +132,11 @@ export const streamGeminiChat = async (
     generationConfig: { temperature: 0.8, maxOutputTokens: 8192 },
   };
 
-  const models = getGeminiModels();
+  const models = getAvailableModels();
   let response: { data: Readable } | null = null;
+  let usedIndex = 0;
   for (let i = 0; i < models.length && !response; i++) {
+    usedIndex = i;
     try {
       response = await axios.post<Readable>(
         `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(models[i])}:streamGenerateContent?alt=sse`,
@@ -122,18 +146,25 @@ export const streamGeminiChat = async (
           headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
           responseType: 'stream',
           signal,
-          // Pro models can take a while before the first words
-          timeout: 120_000,
+          // Give earlier models a short time to start, the last one longer
+          timeout: i < models.length - 1 ? START_TIMEOUT_MS : 120_000,
         }
       );
     } catch (err: any) {
       const status = err?.response?.status;
-      const canFallBack = i < models.length - 1 && (status === 404 || status === 400);
+      // 400/404: the alias isn't available to this key. 429: Pro's quota is used up, which is
+      // what a free-tier key gets for Pro models. Flash has its own (free) quota.
+      const timedOut = !err?.response && (err?.code === 'ECONNABORTED' || err?.code === 'ETIMEDOUT') && !signal?.aborted;
+      // 5xx: the model is overloaded or failing right now (common on the free tier)
+      const canFallBack = i < models.length - 1 && ([400, 404, 429, 500, 502, 503, 504].includes(status) || timedOut);
       if (!canFallBack) throw err;
-      console.warn(`[AI chat] ${models[i]} unavailable (${status}), falling back to ${models[i + 1]}`);
+      coolDown(models[i], status === 429 ? QUOTA_COOLDOWN_MS : SLOW_COOLDOWN_MS);
+      const why = status === 429 ? 'quota used up' : timedOut ? 'too slow to start' : `error ${status}`;
+      console.warn(`[AI chat] ${models[i]} unavailable (${why}), using ${models[i + 1]} for now`);
     }
   }
   if (!response) throw new Error('No Gemini model available');
+  onModel?.(models[usedIndex]);
 
   let buffer = '';
   for await (const chunk of response.data) {

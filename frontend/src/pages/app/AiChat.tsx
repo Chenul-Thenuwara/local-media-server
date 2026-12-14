@@ -178,6 +178,8 @@ export default function AiChat() {
   const [topic, setTopic] = useState<Topic>('all');
   const [showScrollBtn, setShowScrollBtn] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  // Which Gemini answered last: Pro, or Flash when Pro isn't available to the server's key
+  const [modelName, setModelName] = useState('Gemini');
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const messagesContainerRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -275,6 +277,9 @@ export default function AiChat() {
         throw new Error(message);
       }
 
+      const model = response.headers.get('X-AI-Model') || '';
+      if (model) setModelName(/pro/i.test(model) ? 'Gemini Pro' : /lite/i.test(model) ? 'Gemini Flash-Lite' : /flash/i.test(model) ? 'Gemini Flash' : 'Gemini');
+
       const reader = response.body.getReader();
       const decoder = new TextDecoder();
       for (;;) {
@@ -354,7 +359,7 @@ export default function AiChat() {
             <div className="min-w-0">
               <div className="flex items-center gap-2">
                 <h1 className="text-2xl md:text-3xl font-bold text-white tracking-tight">AI Chat</h1>
-                <span className="text-[10px] font-medium px-2 py-0.5 bg-apple-blue/15 text-apple-blue rounded-full border border-apple-blue/20 whitespace-nowrap">Gemini Pro</span>
+                <span className="text-[10px] font-medium px-2 py-0.5 bg-apple-blue/15 text-apple-blue rounded-full border border-apple-blue/20 whitespace-nowrap">{modelName}</span>
               </div>
               <p className="text-gray-400 text-xs md:text-sm mt-0.5 md:mt-1 truncate">
                 {firstName ? `Welcome back, ${firstName}` : 'Ask about movies, music & TV shows'}
