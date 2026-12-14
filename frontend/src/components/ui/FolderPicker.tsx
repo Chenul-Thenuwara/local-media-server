@@ -57,7 +57,7 @@ export function FolderPicker({ onSelect, onCancel }: FolderPickerProps) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+    <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
       <div className="w-full max-w-2xl bg-[#1c1c1e] rounded-2xl shadow-2xl border border-white/10 flex flex-col max-h-[80vh]">
         {/* Header */}
         <div className="p-4 border-b border-white/10 flex items-center gap-4">
