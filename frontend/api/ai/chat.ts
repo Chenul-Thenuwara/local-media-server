@@ -26,6 +26,9 @@ const TOPIC_HINTS: Record<string, string> = {
 
 interface ChatMessage { role: 'user' | 'assistant'; content: string }
 
+// Models that just failed are skipped for a while (kept per warm function instance)
+const modelCooldowns = new Map<string, number>();
+
 export const validateMessages = (messages: unknown): string | null => {
   if (!Array.isArray(messages) || messages.length === 0) return 'messages must be a non-empty list';
   if (messages.length > MAX_MESSAGES) return `At most ${MAX_MESSAGES} messages per request`;
@@ -82,7 +85,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (error) return res.status(400).json({ message: error });
 
   // Newest Gemini Pro by default, falling back to Flash if the Pro alias is rejected
-  const models = process.env.GEMINI_MODEL ? [process.env.GEMINI_MODEL] : ['gemini-pro-latest', 'gemini-flash-latest'];
+  // Pro, then Flash, then Flash-Lite (fast, most free-tier capacity)
+  const allModels = process.env.GEMINI_MODEL
+    ? [process.env.GEMINI_MODEL]
+    : ['gemini-pro-latest', 'gemini-flash-latest', 'gemini-flash-lite-latest'];
+  const models = allModels.filter((m, i) => i === allModels.length - 1 || (modelCooldowns.get(m) || 0) <= Date.now());
   const body = {
     system_instruction: { parts: [{ text: SYSTEM_PROMPT + (TOPIC_HINTS[topic || ''] || '') }] },
     contents: (messages as ChatMessage[]).map(m => ({
@@ -95,7 +102,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   let started = false;
   try {
     let response: { data: Readable } | null = null;
+    let model = models[0];
     for (let i = 0; i < models.length && !response; i++) {
+      model = models[i];
       try {
         response = await axios.post<Readable>(
           `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(models[i])}:streamGenerateContent?alt=sse`,
@@ -103,12 +112,18 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           {
             headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
             responseType: 'stream',
-            timeout: 120_000,
+            // Earlier models get 20s to start answering (free-tier Flash can take minutes)
+            timeout: i < models.length - 1 ? 20_000 : 30_000,
           }
         );
       } catch (err) {
         const status = (err as { response?: { status?: number } })?.response?.status;
-        if (!(i < models.length - 1 && (status === 404 || status === 400))) throw err;
+        // 429 = Pro quota used up (free-tier keys): fall back to Flash
+        const code = (err as { code?: string })?.code;
+        const timedOut = !status && (code === 'ECONNABORTED' || code === 'ETIMEDOUT');
+        // 5xx = model overloaded right now (common on the free tier): try the next one
+        if (!(i < models.length - 1 && ([400, 404, 429, 500, 502, 503, 504].includes(status || 0) || timedOut))) throw err;
+        modelCooldowns.set(models[i], Date.now() + (status === 429 ? 30 : 10) * 60_000);
       }
     }
     if (!response) throw new Error('No Gemini model available');
@@ -120,6 +135,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         res.status(200);
         res.setHeader('Content-Type', 'text/plain; charset=utf-8');
         res.setHeader('Cache-Control', 'no-cache, no-transform');
+        res.setHeader('X-AI-Model', model);
+        res.setHeader('Access-Control-Expose-Headers', 'X-AI-Model');
       }
       res.write(text);
     };

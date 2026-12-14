@@ -33,6 +33,7 @@ router.post('/chat', protect, async (req: Request, res: Response) => {
   res.on('close', () => controller.abort());
 
   let started = false;
+  let model = '';
   try {
     await streamGeminiChat(
       (messages as ChatMessage[]).map(m => ({ role: m.role, content: m.content })),
@@ -44,10 +45,14 @@ router.post('/chat', protect, async (req: Request, res: Response) => {
           res.setHeader('Content-Type', 'text/plain; charset=utf-8');
           res.setHeader('Cache-Control', 'no-cache, no-transform');
           res.setHeader('X-Accel-Buffering', 'no');
+          // Which model answered (Pro, or Flash when Pro isn't available to this key)
+          if (model) res.setHeader('X-AI-Model', model);
+          res.setHeader('Access-Control-Expose-Headers', 'X-AI-Model');
         }
         res.write(text);
       },
-      controller.signal
+      controller.signal,
+      (m) => { model = m; }
     );
     if (!started) {
       return res.status(502).json({ message: 'The AI returned an empty reply. Try rephrasing your message.' });

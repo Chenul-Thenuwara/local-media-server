@@ -11,6 +11,7 @@ import {
   isRateLimited,
   resetRateLimits,
   getGeminiModels,
+  resetModelCooldowns,
 } from '../services/aiChatService';
 
 const USER_ID = '507f1f77bcf86cd799439011';
@@ -29,7 +30,7 @@ describe('AI chat service', () => {
 
   it('defaults to the newest Gemini Pro, with Flash as fallback', () => {
     delete process.env.GEMINI_MODEL;
-    expect(getGeminiModels()).toEqual(['gemini-pro-latest', 'gemini-flash-latest']);
+    expect(getGeminiModels()).toEqual(['gemini-pro-latest', 'gemini-flash-latest', 'gemini-flash-lite-latest']);
   });
 
   it('uses only GEMINI_MODEL when it is set', () => {
@@ -87,6 +88,7 @@ describe('POST /api/ai/chat', () => {
   afterEach(() => {
     jest.restoreAllMocks();
     resetRateLimits();
+    resetModelCooldowns();
     if (originalKey === undefined) delete process.env.GEMINI_API_KEY;
     else process.env.GEMINI_API_KEY = originalKey;
   });
@@ -116,6 +118,7 @@ describe('POST /api/ai/chat', () => {
 
     expect(res.status).toBe(200);
     expect(res.text).toBe('Try Arrival.');
+    expect(res.headers['x-ai-model']).toBe('gemini-pro-latest');
     const [url, body, config] = post.mock.calls[0] as any[];
     expect(url).toContain('/models/gemini-pro-latest:streamGenerateContent');
     expect(url).not.toContain('test-key');
@@ -135,6 +138,46 @@ describe('POST /api/ai/chat', () => {
     expect(res.status).toBe(200);
     expect(res.text).toBe('Fallback reply');
     expect((post.mock.calls[1] as any[])[0]).toContain('/models/gemini-flash-latest:');
+  });
+
+  it('falls back to Flash when Pro\'s quota is used up (free-tier keys) and says which model answered', async () => {
+    const post = jest.spyOn(axios, 'post')
+      .mockRejectedValueOnce({ response: { status: 429 } })
+      .mockResolvedValueOnce({ data: sse('Flash reply') } as any);
+    jest.spyOn(console, 'warn').mockImplementation(() => {});
+
+    const res = await request(app).post('/api/ai/chat').set('Authorization', token())
+      .send({ messages: [{ role: 'user', content: 'Hi' }] });
+
+    expect(res.status).toBe(200);
+    expect(res.text).toBe('Flash reply');
+    expect(res.headers['x-ai-model']).toBe('gemini-flash-latest');
+    expect((post.mock.calls[1] as any[])[0]).toContain('/models/gemini-flash-latest:');
+  });
+
+  it('moves on when a model is overloaded (503) or too slow to start (free-tier Flash)', async () => {
+    const post = jest.spyOn(axios, 'post')
+      .mockRejectedValueOnce({ response: { status: 503 } })
+      .mockRejectedValueOnce({ code: 'ECONNABORTED' })
+      .mockResolvedValueOnce({ data: sse('Lite reply') } as any);
+    jest.spyOn(console, 'warn').mockImplementation(() => {});
+
+    const res = await request(app).post('/api/ai/chat').set('Authorization', token())
+      .send({ messages: [{ role: 'user', content: 'Hi' }] });
+
+    expect(res.status).toBe(200);
+    expect(res.text).toBe('Lite reply');
+    expect(res.headers['x-ai-model']).toBe('gemini-flash-lite-latest');
+    expect(((post.mock.calls[0] as any[])[2] as any).timeout).toBeLessThan(60_000);
+
+    // The next message goes straight to the model that worked
+    post.mockClear();
+    post.mockResolvedValueOnce({ data: sse('Fast reply') } as any);
+    const next = await request(app).post('/api/ai/chat').set('Authorization', token())
+      .send({ messages: [{ role: 'user', content: 'Again' }] });
+    expect(next.text).toBe('Fast reply');
+    expect(post).toHaveBeenCalledTimes(1);
+    expect((post.mock.calls[0] as any[])[0]).toContain('/models/gemini-flash-lite-latest:');
   });
 
   it('reports a bad key without exposing details', async () => {
