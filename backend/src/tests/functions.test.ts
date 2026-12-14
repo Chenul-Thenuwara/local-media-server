@@ -97,6 +97,30 @@ describe('Auth Middleware Security Functions', () => {
     expect(res.body.success).toBe(true);
   });
 
+  it('should accept tokens with the nested { user: { id } } payload issued by Vercel functions', async () => {
+    const findById = jest.spyOn(User, 'findById').mockReturnValue({
+      select: jest.fn().mockResolvedValue({ _id: '60c72b2f9b1d8b2bad000004', role: 'viewer', name: 'Vercel User' })
+    } as any);
+
+    const vercelToken = jwt.sign({ user: { id: '60c72b2f9b1d8b2bad000004' } }, secret);
+    const res = await request(app)
+      .get('/api/protected')
+      .set('Authorization', `Bearer ${vercelToken}`);
+    expect(res.status).toBe(200);
+    expect(findById).toHaveBeenCalledWith('60c72b2f9b1d8b2bad000004');
+  });
+
+  it('should reject a validly signed token that carries no user id with 401', async () => {
+    const findById = jest.spyOn(User, 'findById');
+
+    const noIdToken = jwt.sign({ foo: 'bar' }, secret);
+    const res = await request(app)
+      .get('/api/protected')
+      .set('Authorization', `Bearer ${noIdToken}`);
+    expect(res.status).toBe(401);
+    expect(findById).not.toHaveBeenCalled();
+  });
+
   it('should reject non-admin users from admin-only routes with 403', async () => {
     jest.spyOn(User, 'findById').mockReturnValue({
       select: jest.fn().mockResolvedValue({ _id: '60c72b2f9b1d8b2bad000002', role: 'viewer', name: 'Viewer User' })
