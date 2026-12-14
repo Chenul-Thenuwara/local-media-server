@@ -2,6 +2,7 @@ import { Request, Response } from 'express';
 import Library from '../models/Library';
 import { scanLibrary } from '../services/scannerService';
 import { getAccessibleLibraries, getOwnerId } from '../utils/libraryAccess';
+import { claimDevice } from '../services/deviceService';
 
 export const getLibraries = async (req: Request, res: Response): Promise<void> => {
   try {
@@ -38,6 +39,8 @@ export const createLibrary = async (req: Request, res: Response): Promise<void> 
     });
 
     await newLibrary.save();
+    // The server holding this account's libraries is this account's device
+    await claimDevice(process.env.DEVICE_ID, userId).catch(() => { /* not critical */ });
 
     // Trigger async scan (don't await response)
     scanLibrary((newLibrary._id as unknown) as string, path, type);

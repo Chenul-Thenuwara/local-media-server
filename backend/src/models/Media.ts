@@ -13,6 +13,7 @@ export interface IMedia extends Document {
   backdropPath?: string;
   releaseDate?: string;
   tmdbId?: number;
+  genreIds?: number[]; // TMDB genre ids (Search genre filter)
   seasonNumber?: number;
   episodeNumber?: number;
   // Music Metadata
@@ -46,6 +47,7 @@ const MediaSchema: Schema = new Schema({
   backdropPath: { type: String },
   releaseDate: { type: String },
   tmdbId: { type: Number },
+  genreIds: [{ type: Number }],
   seasonNumber: { type: Number },
   episodeNumber: { type: Number },
   // Music fields

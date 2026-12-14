@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Search, Plus, Trash2, Shield, ShieldAlert, ChevronDown, Check, Library } from 'lucide-react';
+import { Search, Plus, Trash2, Shield, ShieldAlert, ChevronDown, Check, Library, KeyRound } from 'lucide-react';
 import { cn } from '../../lib/utils';
 import { adminService } from '../../services/adminService';
 import AddUserModal from '../../components/admin/AddUserModal';
@@ -43,6 +43,22 @@ const AdminUsers = () => {
       .then(setLibraries)
       .catch(err => console.error('Failed to fetch libraries', err));
   }, []);
+
+  const handleResetPin = async (user: { _id: string; name: string }) => {
+    const pin = window.prompt(`New 4-digit PIN for ${user.name}. Leave it empty to remove the PIN.`, '');
+    if (pin === null) return;
+    if (pin && !/^\d{4}$/.test(pin)) {
+      alert('The PIN must be exactly 4 digits.');
+      return;
+    }
+    try {
+      const res = await adminService.resetUserPin(user._id, pin);
+      alert(res.message || 'Done');
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    } catch (err: any) {
+      alert(err.response?.data?.message || 'Failed to update the PIN');
+    }
+  };
 
   const handleSaveLibraries = async (libraryIds: string[]) => {
     if (!accessUser) return;
@@ -149,7 +165,7 @@ const AdminUsers = () => {
           whileHover={{ scale: 1.02 }}
           whileTap={{ scale: 0.98 }}
           onClick={() => setShowAddModal(true)}
-          className="flex flex-row sm:flex-col items-center justify-center gap-4 p-5 sm:p-8 rounded-3xl border-2 border-dashed border-white/10 bg-white/5 hover:bg-white/10 hover:border-apple-blue/30 transition-all group h-[96px] sm:h-[280px]"
+          className="flex flex-row sm:flex-col items-center justify-center gap-4 p-5 sm:p-8 rounded-3xl border-2 border-dashed border-white/10 bg-white/5 hover:bg-white/10 hover:border-apple-blue/30 transition-all group h-[96px] sm:h-auto sm:min-h-[280px]"
         >
           <div className="w-12 h-12 sm:w-16 sm:h-16 rounded-full bg-white/5 flex items-center justify-center group-hover:bg-apple-blue/20 group-hover:text-apple-blue transition-colors">
             <Plus className="w-6 h-6 sm:w-8 sm:h-8 text-gray-400 group-hover:text-apple-blue" />
@@ -166,6 +182,7 @@ const AdminUsers = () => {
             libraries={libraries}
             isSelf={user._id === currentUserId}
             onEditLibraries={() => setAccessUser(user)}
+            onResetPin={() => handleResetPin(user)}
             onDelete={() => handleDeleteUser(user._id)}
             onRoleChange={(role) => handleRoleChange(user._id, role)}
           />
@@ -183,6 +200,7 @@ const UserCard = ({
   onDelete,
   onRoleChange,
   onEditLibraries,
+  onResetPin,
 }: {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   user: any;
@@ -191,6 +209,7 @@ const UserCard = ({
   onDelete: () => void;
   onRoleChange: (role: string) => void;
   onEditLibraries: () => void;
+  onResetPin: () => void;
 }) => {
   const [showRoleMenu, setShowRoleMenu] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -222,7 +241,7 @@ const UserCard = ({
   return (
     <motion.div
       whileHover={{ y: -4 }}
-      className="group relative p-6 rounded-3xl bg-white/5 border border-white/10 overflow-visible hover:border-white/20 transition-all h-[280px] flex flex-col items-center text-center"
+      className="group relative p-6 rounded-3xl bg-white/5 border border-white/10 overflow-visible hover:border-white/20 transition-all min-h-[280px] flex flex-col items-center text-center"
     >
       {/* Background Glow */}
       <div className="absolute inset-0 bg-gradient-to-b from-transparent via-white/5 to-white/10 opacity-0 group-hover:opacity-100 transition-opacity rounded-3xl pointer-events-none" />
@@ -339,6 +358,14 @@ const UserCard = ({
           >
             <Library size={12} />
             {accessLabel}
+          </button>
+        )}
+        {canEdit && (
+          <button
+            onClick={onResetPin}
+            className="mt-2 flex items-center gap-1.5 text-xs text-gray-500 hover:text-white transition-colors"
+          >
+            <KeyRound size={12} aria-hidden="true" /> Set or remove PIN
           </button>
         )}
       </div>

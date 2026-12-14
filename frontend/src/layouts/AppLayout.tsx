@@ -4,9 +4,10 @@ import { motion, AnimatePresence } from 'framer-motion';
 import {
   Home, Compass, Search, Bookmark, Bell,
   Film, Tv, Music, Image,
-  Shield, User, LogOut, PanelLeftClose, History, Users, MessageSquare, type LucideIcon
+  Shield, User, LogOut, PanelLeftClose, History, Users, MessageSquare, Wrench, type LucideIcon
 } from 'lucide-react';
 import { cn } from '../lib/utils';
+import api from '../lib/api';
 
 export default function AppLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(() => window.innerWidth >= 1024);
@@ -19,6 +20,31 @@ export default function AppLayout() {
     setLastPath(location.pathname);
     if (window.innerWidth < 1024 && sidebarOpen) setSidebarOpen(false);
   }
+
+  // Server Settings: name in the sidebar and tab title, language for the page
+  const [serverName, setServerName] = useState(() => localStorage.getItem('serverName') || '');
+  const [maintenance, setMaintenance] = useState<string | null>(null);
+  useEffect(() => {
+    const apply = (s: { serverName?: string; language?: string }) => {
+      if (s.serverName) {
+        setServerName(s.serverName);
+        localStorage.setItem('serverName', s.serverName);
+      }
+      if (s.language) document.documentElement.lang = s.language.split('-')[0];
+    };
+    api.get('/settings').then(res => apply(res.data)).catch(() => { /* keep the last known name */ });
+    const onUpdate = (e: Event) => apply((e as CustomEvent).detail || {});
+    const onMaintenance = (e: Event) => setMaintenance((e as CustomEvent).detail || 'This server is under maintenance.');
+    window.addEventListener('server-settings-updated', onUpdate);
+    window.addEventListener('server-maintenance', onMaintenance);
+    return () => {
+      window.removeEventListener('server-settings-updated', onUpdate);
+      window.removeEventListener('server-maintenance', onMaintenance);
+    };
+  }, []);
+  useEffect(() => {
+    document.title = serverName ? `${serverName} · Cineora` : 'Cineora';
+  }, [serverName]);
 
   useEffect(() => {
     if (!sidebarOpen || window.innerWidth >= 1024) return;
@@ -113,9 +139,14 @@ export default function AppLayout() {
                   initial={{ opacity: 0, width: 0 }}
                   animate={{ opacity: 1, width: "auto" }}
                   exit={{ opacity: 0, width: 0 }}
-                  className="font-bold text-xl tracking-wide whitespace-nowrap overflow-hidden text-transparent bg-clip-text bg-gradient-to-r from-apple-blue to-purple-500"
+                  className="flex flex-col min-w-0 overflow-hidden"
                 >
-                  Cineora
+                  <span className="font-bold text-xl tracking-wide whitespace-nowrap text-transparent bg-clip-text bg-gradient-to-r from-apple-blue to-purple-500">
+                    Cineora
+                  </span>
+                  {serverName && (
+                    <span className="text-[11px] text-gray-500 truncate max-w-[9rem]" title={serverName}>{serverName}</span>
+                  )}
                 </motion.span>
               )}
             </AnimatePresence>
@@ -261,6 +292,31 @@ export default function AppLayout() {
       >
         <Outlet />
       </motion.main>
+
+      {/* Maintenance mode (Server Settings): the server refuses everyone but admins */}
+      {maintenance && (
+        <div role="alertdialog" aria-labelledby="maintenance-title" className="fixed inset-0 z-[90] flex items-center justify-center bg-black/90 backdrop-blur-md p-6">
+          <div className="max-w-sm text-center">
+            <Wrench size={40} strokeWidth={1.5} className="mx-auto mb-5 text-amber-400" aria-hidden="true" />
+            <h2 id="maintenance-title" className="text-2xl font-bold text-white mb-2">Under maintenance</h2>
+            <p className="text-gray-400 mb-8">{maintenance} Check back in a little while.</p>
+            <div className="flex flex-col sm:flex-row gap-3 justify-center">
+              <button
+                onClick={() => window.location.reload()}
+                className="px-6 py-3 rounded-xl bg-white text-black font-semibold hover:bg-gray-200 transition-colors whitespace-nowrap"
+              >
+                Try again
+              </button>
+              <button
+                onClick={() => window.location.href = '/profiles?force=true'}
+                className="px-6 py-3 rounded-xl text-white/90 hover:bg-white/10 transition-colors whitespace-nowrap"
+              >
+                Switch profile
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

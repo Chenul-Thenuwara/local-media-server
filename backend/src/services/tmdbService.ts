@@ -32,10 +32,11 @@ export interface TMDBMetadata {
   releaseDate?: string;
   tmdbId: number;
   detectedType?: 'movie' | 'tv'; // TMDB-determined type
+  genreIds?: number[]; // TMDB genre ids, for the Search page's genre filter
 }
 
 // Smart search using /search/multi — TMDB decides if it's movie or TV
-export const fetchMetadata = async (filename: string, hint: 'movie' | 'tv' = 'movie'): Promise<TMDBMetadata | null> => {
+export const fetchMetadata = async (filename: string, hint: 'movie' | 'tv' = 'movie', language = 'en-US'): Promise<TMDBMetadata | null> => {
   if (!TMDB_API_KEY) {
     console.warn('TMDB_API_KEY is missing');
     return null;
@@ -47,7 +48,7 @@ export const fetchMetadata = async (filename: string, hint: 'movie' | 'tv' = 'mo
   try {
     // First try multi-search so TMDB determines the type
     const multiRes = await axios.get(`${BASE_URL}/search/multi`, {
-      params: { api_key: TMDB_API_KEY, query: cleanName, language: 'en-US' }
+      params: { api_key: TMDB_API_KEY, query: cleanName, language }
     });
 
     const results = (multiRes.data.results || []).filter(
@@ -65,12 +66,13 @@ export const fetchMetadata = async (filename: string, hint: 'movie' | 'tv' = 'mo
         releaseDate: isTV ? match.first_air_date : match.release_date,
         tmdbId: match.id,
         detectedType: match.media_type as 'movie' | 'tv',
+        genreIds: match.genre_ids || [],
       };
     }
 
     // Fallback: try the hinted type endpoint directly
     const fallbackRes = await axios.get(`${BASE_URL}/search/${hint}`, {
-      params: { api_key: TMDB_API_KEY, query: cleanName, language: 'en-US' }
+      params: { api_key: TMDB_API_KEY, query: cleanName, language }
     });
 
     if (fallbackRes.data.results?.length > 0) {
@@ -83,12 +85,24 @@ export const fetchMetadata = async (filename: string, hint: 'movie' | 'tv' = 'mo
         releaseDate: hint === 'movie' ? match.release_date : match.first_air_date,
         tmdbId: match.id,
         detectedType: hint,
+        genreIds: match.genre_ids || [],
       };
     }
 
     return null;
   } catch (error) {
     console.error(`TMDB Fetch Error for ${filename}:`, error);
+    return null;
+  }
+};
+
+// Genre ids for an already-matched title (older records were saved without them)
+export const fetchGenreIds = async (tmdbId: number, type: 'movie' | 'tv'): Promise<number[] | null> => {
+  if (!TMDB_API_KEY) return null;
+  try {
+    const res = await axios.get(`${BASE_URL}/${type}/${tmdbId}`, { params: { api_key: TMDB_API_KEY } });
+    return (res.data.genres || []).map((g: { id: number }) => g.id);
+  } catch {
     return null;
   }
 };

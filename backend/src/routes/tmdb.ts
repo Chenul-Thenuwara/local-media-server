@@ -1,5 +1,7 @@
 import { Router } from 'express';
 import axios from 'axios';
+import { optionalAuth } from '../middleware/authMiddleware';
+import { getLanguageForUser } from '../utils/serverSettings';
 
 const router = Router();
 
@@ -11,6 +13,9 @@ const numericParam = (req: any, res: any, next: any, value: string) => {
 router.param('id', numericParam);
 router.param('seasonNumber', numericParam);
 
+// Signed-in users get TMDB text in their server's language (Server Settings)
+router.use(optionalAuth);
+
 router.get('/trending', async (req, res) => {
   try {
     const apiKey = process.env.TMDB_API_KEY;
@@ -20,7 +25,7 @@ router.get('/trending', async (req, res) => {
       return res.status(500).json({ error: 'TMDB API Key missing' });
     }
 
-    const response = await axios.get(`https://api.themoviedb.org/3/trending/movie/day?api_key=${apiKey}&page=${page || 1}`);
+    const response = await axios.get(`https://api.themoviedb.org/3/trending/movie/day?api_key=${apiKey}&language=${await getLanguageForUser((req as any).user)}&page=${page || 1}`);
     res.json(response.data);
   } catch (error) {
     console.error('TMDB Fetch Error:', error);
@@ -35,7 +40,7 @@ router.get('/movie/:id', async (req, res) => {
 
     if (!apiKey) return res.status(500).json({ error: 'TMDB API Key missing' });
 
-    const response = await axios.get(`https://api.themoviedb.org/3/movie/${id}?api_key=${apiKey}&append_to_response=credits`);
+    const response = await axios.get(`https://api.themoviedb.org/3/movie/${id}?api_key=${apiKey}&language=${await getLanguageForUser((req as any).user)}&append_to_response=credits`);
     const data = response.data;
 
     // Transform to match App's MediaDetail interface
@@ -67,7 +72,7 @@ router.get('/credits/:id', async (req, res) => {
     const apiKey = process.env.TMDB_API_KEY;
     if (!apiKey) return res.status(500).json({ error: 'TMDB API Key missing' });
 
-    const response = await axios.get(`https://api.themoviedb.org/3/movie/${id}/credits?api_key=${apiKey}`);
+    const response = await axios.get(`https://api.themoviedb.org/3/movie/${id}/credits?api_key=${apiKey}&language=${await getLanguageForUser((req as any).user)}`);
     res.json(response.data);
   } catch (error) {
     console.error('TMDB Credits Error:', error);
@@ -82,7 +87,7 @@ router.get('/tv/:id', async (req, res) => {
 
     if (!apiKey) return res.status(500).json({ error: 'TMDB API Key missing' });
 
-    const response = await axios.get(`https://api.themoviedb.org/3/tv/${id}?api_key=${apiKey}&append_to_response=credits`);
+    const response = await axios.get(`https://api.themoviedb.org/3/tv/${id}?api_key=${apiKey}&language=${await getLanguageForUser((req as any).user)}&append_to_response=credits`);
     const data = response.data;
 
     // Transform to match App's MediaDetail interface
@@ -116,7 +121,7 @@ router.get('/tv/:id/season/:seasonNumber', async (req, res) => {
     const apiKey = process.env.TMDB_API_KEY;
     if (!apiKey) return res.status(500).json({ error: 'TMDB API Key missing' });
 
-    const response = await axios.get(`https://api.themoviedb.org/3/tv/${id}/season/${seasonNumber}?api_key=${apiKey}`);
+    const response = await axios.get(`https://api.themoviedb.org/3/tv/${id}/season/${seasonNumber}?api_key=${apiKey}&language=${await getLanguageForUser((req as any).user)}`);
     res.json(response.data);
   } catch (error) {
     console.error('TMDB Season Fetch Error:', error);
@@ -130,7 +135,7 @@ router.get('/tv/:id/season/:seasonNumber/credits', async (req, res) => {
     const apiKey = process.env.TMDB_API_KEY;
     if (!apiKey) return res.status(500).json({ error: 'TMDB API Key missing' });
 
-    const response = await axios.get(`https://api.themoviedb.org/3/tv/${id}/season/${seasonNumber}/credits?api_key=${apiKey}`);
+    const response = await axios.get(`https://api.themoviedb.org/3/tv/${id}/season/${seasonNumber}/credits?api_key=${apiKey}&language=${await getLanguageForUser((req as any).user)}`);
     res.json(response.data);
   } catch (error) {
     console.error('TMDB Season Credits Error:', error);
@@ -144,7 +149,7 @@ router.get('/credits/tv/:id', async (req, res) => {
     const apiKey = process.env.TMDB_API_KEY;
     if (!apiKey) return res.status(500).json({ error: 'TMDB API Key missing' });
 
-    const response = await axios.get(`https://api.themoviedb.org/3/tv/${id}/credits?api_key=${apiKey}`);
+    const response = await axios.get(`https://api.themoviedb.org/3/tv/${id}/credits?api_key=${apiKey}&language=${await getLanguageForUser((req as any).user)}`);
     res.json(response.data);
   } catch (error) {
     console.error('TMDB TV Credits Error:', error);
@@ -168,7 +173,7 @@ router.get('/search', async (req, res) => {
           api_key: apiKey,
           query: q,
           include_adult: false,
-          language: 'en-US',
+          language: await getLanguageForUser((req as any).user),
           page: page || 1
         }
       });
@@ -214,7 +219,7 @@ router.get('/search', async (req, res) => {
     const params: any = {
       api_key: apiKey,
       include_adult: false,
-      language: 'en-US',
+      language: await getLanguageForUser((req as any).user),
       page: page || 1,
       sort_by: sortBy
     };
@@ -275,11 +280,12 @@ router.get('/notifications', async (req, res) => {
     const apiKey = process.env.TMDB_API_KEY;
     if (!apiKey) return res.status(500).json({ error: 'TMDB API Key missing' });
 
+    const lang = await getLanguageForUser((req as any).user);
     const [nowPlayingRes, trendingTVRes, upcomingRes, topRatedMoviesRes] = await Promise.allSettled([
-      axios.get(`https://api.themoviedb.org/3/movie/now_playing?api_key=${apiKey}&language=en-US&page=1`),
-      axios.get(`https://api.themoviedb.org/3/trending/tv/week?api_key=${apiKey}`),
-      axios.get(`https://api.themoviedb.org/3/movie/upcoming?api_key=${apiKey}&language=en-US&page=1`),
-      axios.get(`https://api.themoviedb.org/3/movie/top_rated?api_key=${apiKey}&language=en-US&page=1`),
+      axios.get(`https://api.themoviedb.org/3/movie/now_playing?api_key=${apiKey}&language=${lang}&page=1`),
+      axios.get(`https://api.themoviedb.org/3/trending/tv/week?api_key=${apiKey}&language=${await getLanguageForUser((req as any).user)}`),
+      axios.get(`https://api.themoviedb.org/3/movie/upcoming?api_key=${apiKey}&language=${lang}&page=1`),
+      axios.get(`https://api.themoviedb.org/3/movie/top_rated?api_key=${apiKey}&language=${lang}&page=1`),
     ]);
 
     const mapMovie = (item: any) => ({
@@ -331,7 +337,7 @@ router.get('/person/:id', async (req, res) => {
     const apiKey = process.env.TMDB_API_KEY;
     if (!apiKey) return res.status(500).json({ error: 'TMDB API Key missing' });
 
-    const response = await axios.get(`https://api.themoviedb.org/3/person/${id}?api_key=${apiKey}`);
+    const response = await axios.get(`https://api.themoviedb.org/3/person/${id}?api_key=${apiKey}&language=${await getLanguageForUser((req as any).user)}`);
     res.json(response.data);
   } catch (error) {
     console.error('TMDB Person Detail Error:', error);
@@ -345,7 +351,7 @@ router.get('/person/:id/combined_credits', async (req, res) => {
     const apiKey = process.env.TMDB_API_KEY;
     if (!apiKey) return res.status(500).json({ error: 'TMDB API Key missing' });
 
-    const response = await axios.get(`https://api.themoviedb.org/3/person/${id}/combined_credits?api_key=${apiKey}`);
+    const response = await axios.get(`https://api.themoviedb.org/3/person/${id}/combined_credits?api_key=${apiKey}&language=${await getLanguageForUser((req as any).user)}`);
 
     // Sort by popularity or release date
     if (response.data.cast) {

@@ -56,6 +56,8 @@ Configure these in your Vercel Project Settings under **Settings ➔ Environment
 | `SPOTIFY_CLIENT_SECRET` | Optional | Spotify developer app Client Secret | `your_spotify_client_secret` |
 | `GEMINI_API_KEY` | Optional | Google Gemini API key for AI Chat | `AIzaSy...` |
 | `GEMINI_MODEL` | Optional | AI Chat model (defaults to `gemini-pro-latest`, the newest Gemini Pro) | `gemini-pro-latest` |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` | Optional | Email server for "Forgot password" (Gmail: `smtp.gmail.com`, port `465`, an app password) | `smtp.gmail.com` |
+| `APP_URL` | Optional | Public address used in password reset links (defaults to the Vercel production URL) | `https://your-app.vercel.app` |
 | `VITE_API_URL` | Optional | Custom API URL (defaults to `/api`) | `/api` |
 
 ---

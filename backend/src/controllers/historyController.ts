@@ -2,13 +2,15 @@ import { Request, Response } from 'express';
 import History from '../models/History';
 import User from '../models/User';
 import axios from 'axios';
+import { getLanguageForUser } from '../utils/serverSettings';
 
 // @desc    Add or update history entry
 // @route   POST /api/history
 // @access  Private
 export const addToHistory = async (req: Request, res: Response): Promise<void> => {
   try {
-    const { mediaId, tmdbId, mediaType, title, posterPath, progress } = req.body;
+    const { mediaId, tmdbId, mediaType, title, posterPath, progress, position, duration } = req.body;
+    const isSeconds = (n: unknown) => typeof n === 'number' && isFinite(n) && n >= 0;
     // @ts-ignore
     const userId = req.user.id;
 
@@ -43,7 +45,9 @@ export const addToHistory = async (req: Request, res: Response): Promise<void> =
           title,
           posterPath,
           watchedAt: new Date(),
-          ...(typeof progress === 'number' && { progress }) // Only update progress if provided (0 is valid)
+          ...(typeof progress === 'number' && { progress: Math.min(Math.max(progress, 0), 100) }), // 0 is valid
+          ...(isSeconds(position) && { position }),
+          ...(isSeconds(duration) && { duration }),
         }
       },
       { new: true, upsert: true, setDefaultsOnInsert: true }
@@ -61,6 +65,7 @@ export const addToHistory = async (req: Request, res: Response): Promise<void> =
 // @access  Private
 export const getRecommendations = async (req: Request, res: Response): Promise<void> => {
   try {
+    const lang = await getLanguageForUser(req.user);
     // @ts-ignore
     const userId = req.user.id;
     const apiKey = process.env.TMDB_API_KEY;
@@ -87,7 +92,7 @@ export const getRecommendations = async (req: Request, res: Response): Promise<v
     // Helper to fetch valid suggestions
     const fetchSuggestions = async (id: number, type: string) => {
       try {
-        const url = `https://api.themoviedb.org/3/${type}/${id}/recommendations?api_key=${apiKey}&language=en-US&page=1`;
+        const url = `https://api.themoviedb.org/3/${type}/${id}/recommendations?api_key=${apiKey}&language=${lang}&page=1`;
         const { data } = await axios.get(url);
         return data.results || [];
       } catch (e) {
@@ -172,6 +177,7 @@ export const getHistory = async (req: Request, res: Response): Promise<void> => 
 // @access  Private
 export const getNextRecommendation = async (req: Request, res: Response): Promise<void> => {
   try {
+    const lang = await getLanguageForUser(req.user);
     const { tmdbId } = req.params;
     // Both values go into a TMDB URL path, so only accept known shapes
     const type = req.query.type === 'tv' ? 'tv' : 'movie';
@@ -187,7 +193,7 @@ export const getNextRecommendation = async (req: Request, res: Response): Promis
     }
 
     // 1. Get Details of Current Media
-    const detailsUrl = `https://api.themoviedb.org/3/${type}/${tmdbId}?api_key=${apiKey}&language=en-US`;
+    const detailsUrl = `https://api.themoviedb.org/3/${type}/${tmdbId}?api_key=${apiKey}&language=${lang}`;
     let currentGenres: number[] = [];
     let collectionId = null;
 
@@ -206,7 +212,7 @@ export const getNextRecommendation = async (req: Request, res: Response): Promis
     // 2. PRIORITY ONE: Check for Sequel (Collection)
     if (collectionId && type === 'movie') {
       try {
-        const collectionUrl = `https://api.themoviedb.org/3/collection/${collectionId}?api_key=${apiKey}&language=en-US`;
+        const collectionUrl = `https://api.themoviedb.org/3/collection/${collectionId}?api_key=${apiKey}&language=${lang}`;
         const { data: collection } = await axios.get(collectionUrl);
 
         // Sort by release date
@@ -236,7 +242,7 @@ export const getNextRecommendation = async (req: Request, res: Response): Promis
     // 3. PRIORITY TWO: Relatable (Similar + Genre Match)
     if (!nextUp) {
       // 'Similar' is better for "more like this" based on plot/themes
-      const similarUrl = `https://api.themoviedb.org/3/${type}/${tmdbId}/similar?api_key=${apiKey}&language=en-US&page=1`;
+      const similarUrl = `https://api.themoviedb.org/3/${type}/${tmdbId}/similar?api_key=${apiKey}&language=${lang}&page=1`;
       let results: any[] = [];
 
       try {
@@ -248,7 +254,7 @@ export const getNextRecommendation = async (req: Request, res: Response): Promis
 
       // Fallback to Recommendations
       if (results.length === 0) {
-        const recUrl = `https://api.themoviedb.org/3/${type}/${tmdbId}/recommendations?api_key=${apiKey}&language=en-US&page=1`;
+        const recUrl = `https://api.themoviedb.org/3/${type}/${tmdbId}/recommendations?api_key=${apiKey}&language=${lang}&page=1`;
         try {
           const { data } = await axios.get(recUrl);
           results = data.results || [];
@@ -295,6 +301,27 @@ export const getNextRecommendation = async (req: Request, res: Response): Promis
 
   } catch (error) {
     console.error('Next Recommendation Error:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+};
+
+// @desc    Where the user stopped in a local video, for "Resume"
+// @route   GET /api/history/position/:mediaId
+// @access  Private
+export const getPlaybackPosition = async (req: Request, res: Response): Promise<void> => {
+  try {
+    // @ts-ignore
+    const userId = req.user.id;
+    const entry = await History.findOne({ userId, mediaId: String(req.params.mediaId) })
+      .select('position duration progress watchedAt');
+    res.json({
+      position: entry?.position || 0,
+      duration: entry?.duration || 0,
+      progress: entry?.progress || 0,
+      watchedAt: entry?.watchedAt || null,
+    });
+  } catch (error) {
+    console.error('Get Position Error:', error);
     res.status(500).json({ message: 'Server error' });
   }
 };

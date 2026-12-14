@@ -169,7 +169,7 @@ export default function Search() {
         // Local records use camelCase releaseDate
         releaseDate: item.releaseDate || item.release_date || item.first_air_date,
         rating: item.vote_average,
-        genreIds: item.genre_ids || [] // Local items likely missing this
+        genreIds: item.genreIds || item.genre_ids || [] // stored by the scanner (rescan fills older files)
       }));
 
       const libraryTmdbIds = new Set(localNormalized.map((i) => i.tmdbId));

@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { streamMedia } from '../controllers/streamController';
+import { streamMedia, streamInfo, transcodeMedia } from '../controllers/streamController';
 // Note: We might want a separate "token" for streaming if we want to support external players easily, 
 // but for standard web player, auth middleware works if cookies/headers are sent. 
 // For HTML5 video src, headers are tricky.
@@ -23,6 +23,8 @@ const streamAuth = (req: any, res: any, next: any) => {
   protect(req, res, next);
 };
 
+router.get('/:id/info', streamAuth, streamInfo);
+router.get('/:id/transcode', streamAuth, transcodeMedia);
 router.get('/:id', streamAuth, streamMedia);
 
 export default router;
