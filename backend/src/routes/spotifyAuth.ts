@@ -3,6 +3,7 @@ import axios from 'axios';
 import jwt from 'jsonwebtoken';
 import { protect } from '../middleware/authMiddleware';
 import User from '../models/User';
+import { getUserIdFromPayload } from '../utils/tokenPayload';
 
 const router = Router();
 
@@ -64,8 +65,10 @@ router.get('/callback', async (req: Request, res: Response) => {
 
     // Verify LMS JWT to get userId
     const jwtSecret = process.env.JWT_SECRET || 'dev_jwt_secret_change_in_production';
-    const payload = jwt.verify(lmsToken, jwtSecret) as { id: string };
-    const userId = payload.id;
+    const userId = getUserIdFromPayload(jwt.verify(lmsToken, jwtSecret));
+    if (!userId) {
+      return res.redirect(`${FRONTEND_MUSIC}?spotify=error`);
+    }
 
     // Exchange Spotify code for tokens
     const tokenRes = await axios.post(
