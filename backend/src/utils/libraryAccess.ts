@@ -29,6 +29,23 @@ export const getAccessibleLibraries = async (user: any): Promise<ILibrary[]> => 
   return libraries.filter(lib => allowed.includes(lib._id.toString()));
 };
 
+// Validates a requested list of library ids for a profile's permissions: every id
+// must be one of the owner's libraries on this device. Returns null if any isn't,
+// so a caller can't grant access to another account's library by id.
+export const resolveOwnLibraryIds = async (
+  ownerId: string,
+  requested: unknown
+): Promise<mongoose.Types.ObjectId[] | null> => {
+  if (!Array.isArray(requested)) return null;
+  const ids = [...new Set(requested.map(id => String(id)))];
+  if (ids.some(id => !mongoose.Types.ObjectId.isValid(id))) return null;
+  if (ids.length === 0) return [];
+
+  const owned = await Library.find({ _id: { $in: ids }, userId: ownerId, ...deviceQuery() });
+  if (owned.length !== ids.length) return null;
+  return owned.map(lib => lib._id as mongoose.Types.ObjectId);
+};
+
 export const getAccessibleLibraryIds = async (user: any): Promise<mongoose.Types.ObjectId[]> => {
   const libraries = await getAccessibleLibraries(user);
   return libraries.map(lib => lib._id as mongoose.Types.ObjectId);

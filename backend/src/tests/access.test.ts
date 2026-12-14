@@ -127,6 +127,105 @@ describe('Admin and profile endpoints', () => {
     expect(res.status).toBe(400);
   });
 
+  describe('PATCH /admin/users/:id/libraries', () => {
+    const asOwner = () => `Bearer ${jwt.sign({ id: OWNER_ID }, secret)}`;
+    const mockUsers = (byId: Record<string, any>) =>
+      jest.spyOn(User, 'findById').mockImplementation((id: any) => {
+        const target = byId[String(id)] ?? null;
+        return { select: jest.fn().mockResolvedValue(target), then: (r: any, j: any) => Promise.resolve(target).then(r, j) } as any;
+      });
+
+    it('saves the chosen libraries for a managed profile', async () => {
+      const owner = makeUser({ _id: OWNER_ID });
+      const kid = makeUser({ _id: KID_ID, role: 'viewer', managedBy: OWNER_ID, permissions: { allowAdult: false, allowDelete: false, libraries: [] } });
+      mockUsers({ [OWNER_ID]: owner, [KID_ID]: kid });
+      const find = jest.spyOn(Library, 'find').mockResolvedValue([{ _id: LIB_B, userId: OWNER_ID }] as any);
+
+      const res = await request(app)
+        .patch(`/api/admin/users/${KID_ID}/libraries`)
+        .set('Authorization', asOwner())
+        .send({ libraries: [LIB_B] });
+
+      expect(res.status).toBe(200);
+      expect(res.body.libraries).toEqual([LIB_B]);
+      expect(find).toHaveBeenCalledWith(expect.objectContaining({ userId: OWNER_ID }));
+      expect(kid.permissions.libraries.map(String)).toEqual([LIB_B]);
+      expect(kid.save).toHaveBeenCalled();
+    });
+
+    it('accepts an empty list (all libraries)', async () => {
+      const owner = makeUser({ _id: OWNER_ID });
+      const kid = makeUser({ _id: KID_ID, role: 'viewer', managedBy: OWNER_ID, permissions: { libraries: [LIB_B] } });
+      mockUsers({ [OWNER_ID]: owner, [KID_ID]: kid });
+
+      const res = await request(app)
+        .patch(`/api/admin/users/${KID_ID}/libraries`)
+        .set('Authorization', asOwner())
+        .send({ libraries: [] });
+
+      expect(res.status).toBe(200);
+      expect(kid.permissions.libraries).toEqual([]);
+    });
+
+    it('rejects a library that belongs to another account', async () => {
+      const owner = makeUser({ _id: OWNER_ID });
+      const kid = makeUser({ _id: KID_ID, role: 'viewer', managedBy: OWNER_ID });
+      mockUsers({ [OWNER_ID]: owner, [KID_ID]: kid });
+      // The owner-scoped query finds nothing for the foreign id
+      jest.spyOn(Library, 'find').mockResolvedValue([] as any);
+
+      const res = await request(app)
+        .patch(`/api/admin/users/${KID_ID}/libraries`)
+        .set('Authorization', asOwner())
+        .send({ libraries: ['507f1f77bcf86cd7994390cc'] });
+
+      expect(res.status).toBe(400);
+      expect(kid.save).not.toHaveBeenCalled();
+    });
+
+    it('rejects ids that are not a list of ObjectIds', async () => {
+      const owner = makeUser({ _id: OWNER_ID });
+      const kid = makeUser({ _id: KID_ID, role: 'viewer', managedBy: OWNER_ID });
+      mockUsers({ [OWNER_ID]: owner, [KID_ID]: kid });
+
+      for (const libraries of ['all', ['not-an-id'], [{ $gt: '' }]]) {
+        const res = await request(app)
+          .patch(`/api/admin/users/${KID_ID}/libraries`)
+          .set('Authorization', asOwner())
+          .send({ libraries });
+        expect(res.status).toBe(400);
+      }
+      expect(kid.save).not.toHaveBeenCalled();
+    });
+
+    it('refuses to change a user from another account', async () => {
+      const owner = makeUser({ _id: OWNER_ID });
+      const stranger = makeUser({ _id: OTHER_ACCOUNT_USER_ID, role: 'viewer', managedBy: '507f1f77bcf86cd7994390dd' });
+      mockUsers({ [OWNER_ID]: owner, [OTHER_ACCOUNT_USER_ID]: stranger });
+
+      const res = await request(app)
+        .patch(`/api/admin/users/${OTHER_ACCOUNT_USER_ID}/libraries`)
+        .set('Authorization', asOwner())
+        .send({ libraries: [] });
+
+      expect(res.status).toBe(403);
+      expect(stranger.save).not.toHaveBeenCalled();
+    });
+
+    it('is admin-only', async () => {
+      const kid = makeUser({ _id: KID_ID, role: 'viewer', managedBy: OWNER_ID });
+      mockUsers({ [KID_ID]: kid });
+
+      const res = await request(app)
+        .patch(`/api/admin/users/${KID_ID}/libraries`)
+        .set('Authorization', `Bearer ${jwt.sign({ id: KID_ID }, secret)}`)
+        .send({ libraries: [] });
+
+      expect([401, 403]).toContain(res.status);
+      expect(kid.save).not.toHaveBeenCalled();
+    });
+  });
+
   it('rejects a non-numeric TMDB id before calling TMDB', async () => {
     const res = await request(app).get('/api/tmdb/movie/..%2F..%2Fsomething');
     expect(res.status).toBe(400);

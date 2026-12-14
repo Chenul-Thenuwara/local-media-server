@@ -27,6 +27,12 @@ export const adminService = {
     return response.data;
   },
 
+  // Which libraries a managed profile can see ([] = all)
+  updateUserLibraries: async (id: string, libraries: string[]) => {
+    const response = await api.patch(`/admin/users/${id}/libraries`, { libraries });
+    return response.data;
+  },
+
   // Library Management
   getLibraries: async () => {
     const response = await api.get('/libraries');
