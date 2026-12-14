@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Cineora">
+  <title>Cineora</title>
+  <defs>
+    <linearGradient id="cineora-dawn" x1="0" y1="56" x2="0" y2="456" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#2E9BFF"/>
+      <stop offset="0.5" stop-color="#7B61FF"/>
+      <stop offset="1" stop-color="#E04CF5"/>
+    </linearGradient>
+    <clipPath id="cineora-sun">
+      <circle cx="256" cy="256" r="200"/>
+    </clipPath>
+    <mask id="cineora-play" maskUnits="userSpaceOnUse" x="0" y="0" width="512" height="512">
+      <rect width="512" height="512" fill="#fff"/>
+      <path d="M206 166 L206 346 L362 256 Z" fill="#000" stroke="#000" stroke-width="28" stroke-linejoin="round"/>
+    </mask>
+  </defs>
+  <!-- Dawn: bands of light, gaps widening toward the horizon, with the play button cut out -->
+  <g clip-path="url(#cineora-sun)" mask="url(#cineora-play)" fill="url(#cineora-dawn)">
+    <rect x="56" y="56" width="400" height="70"/>
+    <rect x="56" y="136" width="400" height="62"/>
+    <rect x="56" y="212" width="400" height="54"/>
+    <rect x="56" y="284" width="400" height="48"/>
+    <rect x="56" y="354" width="400" height="42"/>
+    <rect x="56" y="422" width="400" height="34"/>
+  </g>
+</svg>

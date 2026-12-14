@@ -1,16 +1,33 @@
 {
-  "name": "Local Media Server",
-  "short_name": "LMS",
+  "name": "Cineora",
+  "short_name": "Cineora",
+  "description": "Your personal media universe. Stream movies, TV shows, music and photos from your own server.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#000000",
-  "theme_color": "#000000",
+  "background_color": "#07070B",
+  "theme_color": "#07070B",
   "orientation": "any",
   "icons": [
     {
-      "src": "/vite.svg",
-      "type": "image/svg+xml",
+      "src": "/icon-192.png",
+      "type": "image/png",
+      "sizes": "192x192"
+    },
+    {
+      "src": "/icon-512.png",
+      "type": "image/png",
       "sizes": "512x512"
+    },
+    {
+      "src": "/icon-maskable-512.png",
+      "type": "image/png",
+      "sizes": "512x512",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/logo.svg",
+      "type": "image/svg+xml",
+      "sizes": "any"
     }
   ]
 }

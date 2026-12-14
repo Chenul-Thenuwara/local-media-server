@@ -62,9 +62,7 @@ export default function Welcome() {
             transition={{ duration: 0.6 }}
             className="flex items-center gap-2.5"
           >
-            <div className="w-8 h-8 md:w-9 md:h-9 rounded-xl overflow-hidden flex items-center justify-center shrink-0">
-              <img src="/favicon.png" alt="Cineora Logo" className="w-full h-full object-cover scale-[1.15]" />
-            </div>
+            <img src="/logo.svg" alt="" aria-hidden="true" className="w-8 h-8 md:w-9 md:h-9 shrink-0" />
             <span className="text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-purple-500 font-bold text-lg md:text-xl tracking-widest uppercase">
               Cineora
             </span>

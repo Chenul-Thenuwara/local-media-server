@@ -18,6 +18,7 @@
     "concurrently": "^8.2.2",
     "electron": "^28.2.0",
     "electron-builder": "^24.9.1",
+    "rcedit": "^4.0.1",
     "wait-on": "^7.2.0"
   },
   "dependencies": {
@@ -36,13 +37,15 @@
       "output": "dist"
     },
     "files": [
-      "main.js"
+      "main.js",
+      "assets/icon.png"
     ],
     "win": {
       "target": [
         "nsis"
       ],
-      "signAndEditExecutable": false
+      "signAndEditExecutable": false,
+      "icon": "assets/icon.ico"
     },
     "extraResources": [
       {
@@ -53,6 +56,13 @@
         "from": "frontend/dist",
         "to": "frontend/dist"
       }
-    ]
+    ],
+    "icon": "assets/icon.png",
+    "afterPack": "scripts/after-pack.js",
+    "nsis": {
+      "installerIcon": "assets/icon.ico",
+      "uninstallerIcon": "assets/icon.ico",
+      "installerHeaderIcon": "assets/icon.ico"
+    }
   }
 }
