@@ -55,6 +55,7 @@ Configure these in your Vercel Project Settings under **Settings ➔ Environment
 | `SPOTIFY_CLIENT_ID` | Optional | Spotify developer app Client ID | `your_spotify_client_id` |
 | `SPOTIFY_CLIENT_SECRET` | Optional | Spotify developer app Client Secret | `your_spotify_client_secret` |
 | `GEMINI_API_KEY` | Optional | Google Gemini API key for AI Chat | `AIzaSy...` |
+| `GEMINI_MODEL` | Optional | AI Chat model (defaults to `gemini-pro-latest`, the newest Gemini Pro) | `gemini-pro-latest` |
 | `VITE_API_URL` | Optional | Custom API URL (defaults to `/api`) | `/api` |
 
 ---

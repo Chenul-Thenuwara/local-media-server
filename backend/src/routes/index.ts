@@ -14,6 +14,7 @@ import adminRoutes from './admin';
 import settingsRoutes from './settings';
 import spotifyRoutes from './spotify';
 import spotifyAuthRoutes from './spotifyAuth';
+import aiRoutes from './ai';
 
 const router = Router();
 
@@ -32,6 +33,7 @@ router.use('/history', historyRoutes);
 router.use('/google-photos', googlePhotosRoutes);
 router.use('/spotify/auth', spotifyAuthRoutes);
 router.use('/spotify', spotifyRoutes);
+router.use('/ai', aiRoutes);
 
 router.get('/', (req: Request, res: Response) => {
   res.send('API Root');
