@@ -1,5 +1,6 @@
 import { google } from 'googleapis';
 import { OAuth2Client } from 'google-auth-library';
+import { getAppAddress } from '../utils/appAddress';
 
 // Google Photos through the Picker API. Since 2025 the Library API only returns photos
 // an app uploaded itself, so listing someone's library no longer works; instead the
@@ -30,11 +31,10 @@ export interface PickedItem {
 
 class GooglePhotosService {
   getOAuthClient(): OAuth2Client {
-    const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:5173';
     return new google.auth.OAuth2(
       process.env.GOOGLE_CLIENT_ID,
       process.env.GOOGLE_CLIENT_SECRET,
-      `${frontendUrl}/google-callback`
+      `${getAppAddress()}/google-callback`
     );
   }
 

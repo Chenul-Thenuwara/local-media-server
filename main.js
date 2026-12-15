@@ -57,8 +57,12 @@ function ensureEnvTemplate(dir) {
     '# JWT_SECRET=',
     '# TMDB_API_KEY=',
     '# GEMINI_API_KEY=',
+    '# In the Spotify dashboard, add this redirect URI to your app (localhost is refused):',
+    `# http://127.0.0.1:${PORT}/api/spotify/auth/callback`,
     '# SPOTIFY_CLIENT_ID=',
     '# SPOTIFY_CLIENT_SECRET=',
+    '# In the Google Cloud console, add this redirect URI to your client:',
+    `# http://localhost:${PORT}/google-callback`,
     '# GOOGLE_CLIENT_ID=',
     '# GOOGLE_CLIENT_SECRET=',
     '',
@@ -78,7 +82,8 @@ function startBackend(deviceId) {
     ...process.env,
     DEVICE_ID: deviceId,
     TUNNEL_URL: tunnel.getUrl() || '',
-    PORT: String(PORT)
+    PORT: String(PORT),
+    APP_LOCAL_URL: appUrl() // where Spotify and Google sign-ins come back to
   };
 
   if (isDev) {

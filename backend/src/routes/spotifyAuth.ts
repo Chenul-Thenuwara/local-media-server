@@ -3,6 +3,7 @@ import axios from 'axios';
 import jwt from 'jsonwebtoken';
 import { protect } from '../middleware/authMiddleware';
 import User from '../models/User';
+import { getAppAddress, getSpotifyRedirectUri } from '../utils/appAddress';
 import { getJwtSecret } from '../utils/jwtSecret';
 import { getUserIdFromPayload } from '../utils/tokenPayload';
 
@@ -10,10 +11,7 @@ const router = Router();
 
 const CLIENT_ID = process.env.SPOTIFY_CLIENT_ID!;
 const CLIENT_SECRET = process.env.SPOTIFY_CLIENT_SECRET!;
-const PORT = process.env.PORT || 3000;
-const FRONTEND_URL = process.env.FRONTEND_URL || 'http://localhost:5173';
-const REDIRECT_URI = process.env.SPOTIFY_REDIRECT_URI || `http://localhost:${PORT}/api/spotify/auth/callback`;
-const FRONTEND_MUSIC = `${FRONTEND_URL}/libraries/music`;
+const musicPage = (result: string) => `${getAppAddress()}/libraries/music?spotify=${result}`;
 
 const SCOPES = [
   'streaming',
@@ -50,7 +48,7 @@ router.get('/login', (req: Request, res: Response) => {
     response_type: 'code',
     client_id: CLIENT_ID,
     scope: SCOPES,
-    redirect_uri: REDIRECT_URI,
+    redirect_uri: getSpotifyRedirectUri(),
     state,
   });
 
@@ -63,11 +61,11 @@ router.get('/callback', async (req: Request, res: Response) => {
   const { code, state, error } = req.query;
 
   if (error) {
-    return res.redirect(`${FRONTEND_MUSIC}?spotify=denied`);
+    return res.redirect(musicPage('denied'));
   }
 
   if (!code || !state) {
-    return res.redirect(`${FRONTEND_MUSIC}?spotify=error`);
+    return res.redirect(musicPage('error'));
   }
 
   try {
@@ -78,7 +76,7 @@ router.get('/callback', async (req: Request, res: Response) => {
     // Verify LMS JWT to get userId
     const userId = getUserIdFromPayload(jwt.verify(lmsToken, getJwtSecret()));
     if (!userId) {
-      return res.redirect(`${FRONTEND_MUSIC}?spotify=error`);
+      return res.redirect(musicPage('error'));
     }
 
     // Exchange Spotify code for tokens
@@ -87,7 +85,7 @@ router.get('/callback', async (req: Request, res: Response) => {
       new URLSearchParams({
         grant_type: 'authorization_code',
         code: code as string,
-        redirect_uri: REDIRECT_URI,
+        redirect_uri: getSpotifyRedirectUri(),
       }),
       {
         headers: {
@@ -107,10 +105,10 @@ router.get('/callback', async (req: Request, res: Response) => {
       spotifyTokenExpiry: expiry,
     });
 
-    res.redirect(`${FRONTEND_MUSIC}?spotify=connected`);
+    res.redirect(musicPage('connected'));
   } catch (err) {
     console.error('[Spotify Auth] Callback error:', err);
-    res.redirect(`${FRONTEND_MUSIC}?spotify=error`);
+    res.redirect(musicPage('error'));
   }
 });
 
