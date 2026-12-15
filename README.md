@@ -303,7 +303,8 @@ PORT=3000
 MONGO_URI=mongodb://localhost:27017/lms
 
 # ─── Authentication ───────────────────────────────────
-JWT_SECRET=your_super_secret_jwt_key_here
+# Optional. Leave it out and the server makes its own (see "Sign-in secret" below)
+# JWT_SECRET=
 
 # ─── TMDB (Movie/TV Metadata) ─────────────────────────
 TMDB_API_KEY=your_tmdb_api_key_here
@@ -322,6 +323,15 @@ GOOGLE_REDIRECT_URI=http://localhost:3000/api/google-photos/callback
 DEVICE_ID=
 TUNNEL_URL=
 ```
+
+### Sign-in secret
+
+`JWT_SECRET` signs the tokens that keep people signed in. Anyone who knows it can sign in as any user, so there is no built-in default.
+
+- **Not set:** the server creates a random secret the first time it starts and keeps it in `jwt-secret.txt`, next to its `.env`: `%APPDATA%\local-media-server` for the installed app, `backend/` in development. Keep the file private. Deleting it signs everyone out.
+- **Set:** your value is used and the file is ignored. Set it if you also [host the web app](VERCEL_DEPLOYMENT_GUIDE.md): both must have the same `JWT_SECRET`, or the hosted copy's sign-ins won't work on your server. Generate one with `openssl rand -hex 32`.
+
+Up to 1.0.0, a server without `JWT_SECRET` used a default that is public in this repository. After upgrading such a server, everyone has to sign in once more.
 
 ### Obtaining API Keys
 
@@ -501,7 +511,7 @@ Remote access gives the computer running Cineora a public `*.loca.lt` address th
 - **While it is off**, the app makes no connection to localtunnel and clears the saved address from the database, so the hosted site doesn't send anyone to a dead address.
 - **Upgrading from 1.0.0**, which always had it on: you are asked the same question, and it stays off until you answer.
 
-The choice is stored in `%APPDATA%\local-media-server\remote-access.json`. Anyone who has the address can reach your sign-in page, so use strong passwords and set your own `JWT_SECRET`. See the [privacy policy](PRIVACY.md) for what is sent.
+The choice is stored in `%APPDATA%\local-media-server\remote-access.json`. Anyone who has the address can reach your sign-in page, so use strong passwords. To sign in on a hosted copy, give the app and the hosted copy the same [`JWT_SECRET`](#sign-in-secret). See the [privacy policy](PRIVACY.md) for what is sent.
 
 ---
 

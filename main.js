@@ -52,7 +52,9 @@ function ensureEnvTemplate(dir) {
   const template = [
     '# Local Media Server settings. Uncomment and fill in, then restart the app.',
     '# MONGO_URI=mongodb://127.0.0.1:27017/lms',
-    '# JWT_SECRET=use_the_same_secret_as_your_vercel_deployment',
+    '# JWT_SECRET is only needed if you also host the web app: use the same value there.',
+    '# Without it, the app makes its own random secret (jwt-secret.txt in this folder).',
+    '# JWT_SECRET=',
     '# TMDB_API_KEY=',
     '# GEMINI_API_KEY=',
     '# SPOTIFY_CLIENT_ID=',

@@ -12,7 +12,7 @@ import History from '../models/History';
 
 describe('Comprehensive End-to-End QA Test Suite', () => {
   let app: express.Application;
-  const JWT_SECRET = process.env.JWT_SECRET || 'dev_jwt_secret_change_in_production';
+  const JWT_SECRET = process.env.JWT_SECRET!;
 
   const createMockUser = (role: 'admin' | 'viewer' = 'admin') => {
     const id = role === 'admin' ? '507f1f77bcf86cd799439011' : '507f1f77bcf86cd799439022';

@@ -1,14 +1,14 @@
 import { Request, Response } from 'express';
 import User from '../models/User';
 import jwt from 'jsonwebtoken';
+import { getJwtSecret } from '../utils/jwtSecret';
 import { findOwnerDevice } from '../services/deviceService';
 import { newResetToken, hashToken, isEmailConfigured, sendResetEmail } from '../services/passwordReset';
 
 // "Remember me" keeps the session for 30 days; otherwise it lasts a day
 // (and the web app also forgets it when the browser closes)
 const generateToken = (id: string, remember = true) => {
-  const secret = process.env.JWT_SECRET || 'dev_jwt_secret_change_in_production';
-  return jwt.sign({ id }, secret, {
+  return jwt.sign({ id }, getJwtSecret(), {
     expiresIn: remember ? '30d' : '1d',
   });
 };

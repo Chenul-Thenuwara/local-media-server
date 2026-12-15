@@ -13,9 +13,11 @@ import connectDB from './db';
 import routes from './routes';
 import { installTmdbRetry } from './utils/tmdbRetry';
 import { claimByLibraries, publishTunnelUrl, startHeartbeat } from './services/deviceService';
+import { getJwtSecret } from './utils/jwtSecret';
 import { readOwnServerPage } from './utils/ownServerPage';
 
 installTmdbRetry();
+getJwtSecret(); // on first start, creates this server's own secret unless JWT_SECRET is set
 
 
 const app = express();

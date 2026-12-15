@@ -1,6 +1,7 @@
 import { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
 import User from '../models/User';
+import { getJwtSecret } from '../utils/jwtSecret';
 import { getUserIdFromPayload } from '../utils/tokenPayload';
 import { getSettingsForUser } from '../utils/serverSettings';
 
@@ -10,8 +11,7 @@ export const protect = async (req: Request, res: Response, next: NextFunction): 
   if (req.headers.authorization && req.headers.authorization.startsWith('Bearer')) {
     try {
       token = req.headers.authorization.split(' ')[1];
-      const jwtSecret = process.env.JWT_SECRET || 'dev_jwt_secret_change_in_production';
-      const decoded = jwt.verify(token, jwtSecret);
+      const decoded = jwt.verify(token, getJwtSecret());
       const userId = getUserIdFromPayload(decoded);
       if (!userId) {
         res.status(401).json({ message: 'Not authorized, token failed' });
@@ -63,8 +63,7 @@ export const optionalAuth = async (req: Request, _res: Response, next: NextFunct
   const header = req.headers.authorization;
   if (header?.startsWith('Bearer ')) {
     try {
-      const jwtSecret = process.env.JWT_SECRET || 'dev_jwt_secret_change_in_production';
-      const userId = getUserIdFromPayload(jwt.verify(header.split(' ')[1], jwtSecret));
+      const userId = getUserIdFromPayload(jwt.verify(header.split(' ')[1], getJwtSecret()));
       // @ts-ignore
       if (userId) req.user = await User.findById(userId).select('-password');
     } catch {

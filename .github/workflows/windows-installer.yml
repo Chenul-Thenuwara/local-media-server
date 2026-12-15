@@ -86,6 +86,18 @@ jobs:
         echo "page=$page deep-link=$link api-without-sign-in=$api"
         if [ "$page $link $api" != "200 200 401" ]; then cat server.log; exit 1; fi
 
+    # The app itself, with no settings at all: it must make its own sign-in secret in the
+    # user data folder, sign someone in with it, and refuse the default that v1.0.0 used,
+    # which is public in this repository. The runner image comes with MongoDB, stopped.
+    - name: Sign in to the packaged app without a JWT_SECRET
+      run: |
+        mongod=$(ls -d "/c/Program Files/MongoDB/Server/"*/bin/mongod.exe | tail -1)
+        mkdir -p "$RUNNER_TEMP/db" "$APPDATA/local-media-server"
+        "$mongod" --dbpath "$(cygpath -w "$RUNNER_TEMP/db")" --bind_ip 127.0.0.1 > "$RUNNER_TEMP/mongod.log" 2>&1 &
+        echo '{"enabled":false}' > "$APPDATA/local-media-server/remote-access.json"
+        "$PWD/dist/win-unpacked/Local Media Server.exe" > "$RUNNER_TEMP/app.log" 2>&1 &
+        node scripts/check-sign-in.js || { cat "$RUNNER_TEMP/app.log"; tail -20 "$RUNNER_TEMP/mongod.log"; exit 1; }
+
     - name: Name the installer and write its checksum
       run: |
         version=$(node -p "require('./package.json').version")

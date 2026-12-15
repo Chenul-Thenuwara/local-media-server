@@ -49,7 +49,7 @@ Configure these in your Vercel Project Settings under **Settings ➔ Environment
 | Variable Name | Required | Description | Example |
 |---|---|---|---|
 | `MONGO_URI` | **Yes** | MongoDB Atlas connection string | `mongodb+srv://<user>:<password>@cluster0.mongodb.net/cineora?retryWrites=true&w=majority` |
-| `JWT_SECRET` | **Yes** | Strong secret string for signing JWT tokens | `generate_with_openssl_rand_hex_32` |
+| `JWT_SECRET` | **Yes** | Strong secret string for signing JWT tokens. Put the same value in your media server's `.env` (`%APPDATA%\local-media-server\.env` for the desktop app), or it refuses sign-ins from the hosted site | `generate_with_openssl_rand_hex_32` |
 | `NODE_ENV` | Optional | Set runtime mode | `production` |
 | `TMDB_API_KEY` | Recommended | TMDB API v3 developer key | `your_tmdb_api_key` |
 | `SPOTIFY_CLIENT_ID` | Optional | Spotify developer app Client ID | `your_spotify_client_id` |
