@@ -20,7 +20,9 @@ let installed = false;
 export const redact = (text: string) =>
   text
     .replace(/(\b(?:token|api_key|apikey|key|access_token|refresh_token|code|password|pass|secret)=)[^&\s"']+/gi, '$1[hidden]')
-    .replace(/(Bearer\s+)[A-Za-z0-9._~+/=-]+/g, '$1[hidden]')
+    // The same inside a printed object, such as the request in an axios error: { api_key: '...' }
+    .replace(/(\b(?:token|api_key|apikey|access_token|refresh_token|password|pass|secret|client_secret)["']?:\s*)(["'])[^"']*\2/gi, '$1$2[hidden]$2')
+    .replace(/((?:Bearer|Basic)\s+)[A-Za-z0-9._~+/=-]+/g, '$1[hidden]')
     .replace(/eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}/g, '[token hidden]')
     .replace(/(mongodb(?:\+srv)?:\/\/[^:\s]+:)[^@\s]+@/gi, '$1[hidden]@');
 
