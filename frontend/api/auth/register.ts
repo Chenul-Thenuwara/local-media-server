@@ -27,7 +27,7 @@ interface IDevice extends mongoose.Document {
 
 const DeviceSchema = new mongoose.Schema({
   deviceId: { type: String, required: true, unique: true },
-  tunnelUrl: { type: String, required: true },
+  tunnelUrl: { type: String, default: '' },
   ownerId: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
 });
 const Device = mongoose.models.Device || mongoose.model<IDevice>('Device', DeviceSchema);
@@ -71,7 +71,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const payload = { id: user.id };
     const token = jwt.sign(payload, JWT_SECRET, { expiresIn: '7d' });
 
-    const device = await Device.findOne().sort({ lastSeen: -1 });
+    const device = await Device.findOne({ tunnelUrl: { $nin: [null, ''] } }).sort({ lastSeen: -1 });
 
     res.status(201).json({
       token,

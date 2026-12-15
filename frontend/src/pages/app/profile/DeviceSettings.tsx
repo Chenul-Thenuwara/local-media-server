@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
 import { Server, Monitor, Pencil, Trash2, Check, X, Loader2, AlertCircle, LogOut } from 'lucide-react';
-import api from '../../../lib/api';
+import api, { getTunnelUrl } from '../../../lib/api';
+import { getDesktop } from '../../../lib/desktop';
 import ProfileTabs from '../../../components/profile/ProfileTabs';
+import RemoteAccessCard from '../../../components/profile/RemoteAccessCard';
 import { Button } from '../../../components/ui/Button';
 import { cn } from '../../../lib/utils';
 
@@ -10,6 +12,7 @@ interface Device {
   name: string;
   lastSeen?: string;
   online: boolean;
+  remoteAccess?: boolean; // missing from servers older than 1.0.1
   isThisServer: boolean;
   libraries: number;
 }
@@ -41,7 +44,7 @@ const DeviceSettings = () => {
   const isAdmin = (() => {
     try { return JSON.parse(localStorage.getItem('user') || '{}').role === 'admin'; } catch { return false; }
   })();
-  const connectedVia = localStorage.getItem('tunnelUrl');
+  const connectedVia = getTunnelUrl();
 
   const load = () => {
     api.get('/devices')
@@ -89,6 +92,8 @@ const DeviceSettings = () => {
 
       {error && <p className="flex items-center gap-2 text-sm text-red-400 mb-4"><AlertCircle size={14} /> {error}</p>}
 
+      <RemoteAccessCard />
+
       <section className="bg-white/5 border border-white/10 rounded-2xl p-5 sm:p-6 mb-6">
         <h2 className="flex items-center gap-2 text-lg font-semibold text-white mb-4">
           <Server size={20} strokeWidth={1.75} className="text-apple-blue" aria-hidden="true" /> Media servers
@@ -128,6 +133,7 @@ const DeviceSettings = () => {
                   )}
                   <p className="text-xs text-gray-500 mt-0.5">
                     {d.online ? 'Online' : `Last seen ${timeAgo(d.lastSeen)}`} · {d.libraries} {d.libraries === 1 ? 'library' : 'libraries'}
+                    {d.remoteAccess !== undefined && !(d.isThisServer && getDesktop()) && ` · Remote access ${d.remoteAccess ? 'on' : 'off'}`}
                   </p>
                 </div>
                 {isAdmin && editing !== d.deviceId && (

@@ -1,6 +1,5 @@
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
-import { Analytics } from '@vercel/analytics/react';
-import { SpeedInsights } from '@vercel/speed-insights/react';
+import HostedAnalytics from './components/HostedAnalytics';
 import Welcome from './pages/public/Welcome';
 
 import Login from './pages/public/Login';
@@ -46,8 +45,7 @@ import ServerLogs from './pages/admin/Logs';
 function App() {
   return (
     <Router>
-      <Analytics />
-      <SpeedInsights />
+      {__HOSTED__ && <HostedAnalytics />}
       <Routes>
         <Route path="/" element={<Welcome />} />
         <Route path="/login" element={<Login />} />

@@ -8,6 +8,8 @@ export default defineConfig({
   // /media/tmdb/movie/123 requests /media/tmdb/movie/assets/*.js and shows a blank page
   base: '/',
   plugins: [react()],
+  // Vercel sets VERCEL in its builds. The desktop app's build must never be one.
+  define: { __HOSTED__: JSON.stringify(process.env.VERCEL === '1') },
   server: {
     host: true,
     port: 5173,
