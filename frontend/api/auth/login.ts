@@ -83,7 +83,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     }
 
     if (!device || !device.tunnelUrl) {
-      return res.status(404).json({ message: "Can't reach your media server. On the computer it runs on, start the desktop app and turn on remote access in Profile > Devices." });
+      return res.status(404).json({ message: "Can't reach your media server. On the computer with your media, open the desktop app (install it first if you haven't) and turn on remote access in Profile > Devices." });
     }
 
     // Generate standard token used by frontend

@@ -37,7 +37,7 @@ Cineora uses a **hybrid edge architecture**:
 ```
 
 1. **Vercel Cloud Edge**: Hosts the React SPA frontend and serverless API endpoints (`/api/auth/*`, `/api/health`, `/api/spotify/*`, `/api/tmdb/*`).
-2. **Device Discovery on Login**: When you sign in on Vercel, the API checks MongoDB for your desktop server's registered `tunnelUrl`. There is one only while [remote access](README.md#-remote-access) is turned on in the desktop app (Profile > Devices).
+2. **Device Discovery on Login**: When you sign in on Vercel, the API checks MongoDB for your desktop server's registered `tunnelUrl`. There is one only while [remote access](README.md#-remote-access) is turned on in the desktop app (Profile > Devices). A new account has no server yet, so after sign-up the site shows how to set one up.
 3. **Local Media Streaming**: Heavy media streaming (`/api/stream/:id`) streams directly through your desktop server's secure tunnel URL, keeping your local files on your home machine while enabling worldwide web access.
 
 ---
@@ -96,6 +96,20 @@ Configure these in your Vercel Project Settings under **Settings ➔ Environment
    ```bash
    vercel --prod
    ```
+
+---
+
+## Connecting the Desktop App
+
+The hosted site finds your server through the database, so both must use the same one:
+
+1. Install the [desktop app](https://github.com/Chenul-Thenuwara/local-media-server/releases/latest) on the computer with your media and open it once.
+2. In `%APPDATA%\local-media-server\.env`, set `MONGO_URI` and `JWT_SECRET` to the same values as in Vercel. Restart the app.
+3. Sign in to the desktop app with your account and add a library. This links the computer to your account.
+4. Turn on [remote access](README.md#-remote-access) in Profile > Devices.
+5. Sign in on the hosted site.
+
+Only connect people you trust this way: these two values give full access to the database and every account in it.
 
 ---
 
