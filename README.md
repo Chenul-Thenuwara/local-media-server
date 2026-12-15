@@ -312,12 +312,14 @@ TMDB_API_KEY=your_tmdb_api_key_here
 # ─── Spotify ──────────────────────────────────────────
 SPOTIFY_CLIENT_ID=your_spotify_client_id
 SPOTIFY_CLIENT_SECRET=your_spotify_client_secret
-SPOTIFY_REDIRECT_URI=http://localhost:3000/api/spotify/auth/callback
+# Add this address to your app in the Spotify dashboard too. Spotify refuses "localhost".
+SPOTIFY_REDIRECT_URI=http://127.0.0.1:3000/api/spotify/auth/callback
 
 # ─── Google Photos (Optional) ─────────────────────────
 GOOGLE_CLIENT_ID=your_google_oauth_client_id
 GOOGLE_CLIENT_SECRET=your_google_oauth_client_secret
-GOOGLE_REDIRECT_URI=http://localhost:3000/api/google-photos/callback
+# In the Google Cloud console, add the redirect URI http://localhost:5173/google-callback
+# (development) or http://localhost:3000/google-callback (installed app)
 
 # ─── Device (auto-set by Electron, leave blank for dev) ─
 DEVICE_ID=
