@@ -42,7 +42,8 @@ export const streamMedia = async (req: Request, res: Response): Promise<void> =>
     if (!media) return;
 
     const videoPath = media.path;
-    touchStream(getOwnerId(req.user), userKey(req), String(media._id));
+    // Looking at a photo isn't playing something
+    if (media.type !== 'photo') touchStream(getOwnerId(req.user), userKey(req), String(media._id));
 
     const stat = fs.statSync(videoPath);
     const videoSize = stat.size;

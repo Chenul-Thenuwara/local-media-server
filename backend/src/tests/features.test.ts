@@ -103,6 +103,19 @@ describe('Logs', () => {
     expect(line).not.toMatch(/eyJhbGci|SECRET123|hunter2|abc\.def/);
   });
 
+  it('hides keys in a printed request error, and keeps the reason', () => {
+    clearLogs();
+    const error = Object.assign(new Error('read ECONNRESET'), {
+      code: 'ECONNRESET',
+      config: { params: { api_key: 'SECRET123', query: 'Dune' }, headers: { Authorization: 'Basic U0VDUkVUOng=' }, data: '{"client_secret":"SECRET456"}' },
+    });
+    addLog('error', ['TMDB Fetch Error:', error]);
+    const [line] = getLogs();
+    expect(line.message).not.toMatch(/SECRET123|SECRET456|U0VDUkVU/);
+    expect(line.message).toContain("code: 'ECONNRESET'");
+    expect(line.message).toContain("query: 'Dune'");
+  });
+
   it('filters by level and returns only newer lines', () => {
     clearLogs();
     addLog('info', ['scan started']);
@@ -241,6 +254,21 @@ describe('Active streams', () => {
     expect(getActiveStreams(OWNER).length).toBe(2);
     expect(getActiveStreams(OWNER).filter(s => s.transcoding).length).toBe(1);
     expect(getActiveStreams(OWNER, Date.now() + 60_000).length).toBe(0);
+  });
+
+  it('counts a song being played, but not a photo being looked at', async () => {
+    resetActiveStreams();
+    mockUsers({ [OWNER]: fakeUser({ _id: OWNER }) });
+    jest.spyOn(Library, 'find').mockResolvedValue([{ _id: LIB, userId: OWNER }] as any);
+    const open = (type: string) => {
+      jest.spyOn(Media, 'findById').mockResolvedValue({ _id: type, type, libraryId: LIB, path: __filename } as any);
+      return request(app).get(`/api/stream/${LIB}`).set('Authorization', bearer(OWNER));
+    };
+
+    expect((await open('photo')).status).toBe(200);
+    expect(getActiveStreams(OWNER)).toEqual([]);
+    expect((await open('music')).status).toBe(200);
+    expect(getActiveStreams(OWNER).map(s => s.mediaId)).toEqual(['music']);
   });
 });
 
