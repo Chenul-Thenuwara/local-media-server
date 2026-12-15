@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Search, Plus, Trash2, Shield, ShieldAlert, ChevronDown, Check, Library, KeyRound } from 'lucide-react';
+import { Search, Trash2, Shield, ShieldAlert, ChevronDown, Check, Library, KeyRound } from 'lucide-react';
+import { AddProfileIcon } from '../../components/icons';
 import { cn } from '../../lib/utils';
 import { adminService } from '../../services/adminService';
 import AddUserModal from '../../components/admin/AddUserModal';
@@ -167,9 +168,7 @@ const AdminUsers = () => {
           onClick={() => setShowAddModal(true)}
           className="flex flex-row sm:flex-col items-center justify-center gap-4 p-5 sm:p-8 rounded-3xl border-2 border-dashed border-white/10 bg-white/5 hover:bg-white/10 hover:border-apple-blue/30 transition-all group h-[96px] sm:h-auto sm:min-h-[280px]"
         >
-          <div className="w-12 h-12 sm:w-16 sm:h-16 rounded-full bg-white/5 flex items-center justify-center group-hover:bg-apple-blue/20 group-hover:text-apple-blue transition-colors">
-            <Plus className="w-6 h-6 sm:w-8 sm:h-8 text-gray-400 group-hover:text-apple-blue" />
-          </div>
+          <AddProfileIcon className="w-9 h-9 sm:w-12 sm:h-12 shrink-0 text-gray-400 group-hover:text-apple-blue transition-colors" />
           <span className="font-medium text-gray-400 group-hover:text-white">Add Profile</span>
         </motion.button>
 

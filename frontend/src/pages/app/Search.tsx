@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Search as SearchIcon, Clapperboard, Loader2, SlidersHorizontal, ChevronDown } from 'lucide-react';
+import { Search as SearchIcon, Loader2, SlidersHorizontal, ChevronDown } from 'lucide-react';
+import { SearchIcon as FindIcon } from '../../components/icons';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Input } from '../../components/ui/Input';
 import { MediaCard } from '../../components/media/MediaCard';
@@ -374,7 +375,7 @@ export default function Search() {
         <AnimatePresence mode="wait">
           {!hasSearched && !loading ? (
             <div className="text-center text-gray-500 py-32 opacity-50">
-              <Clapperboard strokeWidth={1.5} size={64} className="mx-auto mb-6 opacity-20" />
+              <FindIcon size={56} brand className="mx-auto mb-6" />
               <p className="text-xl">
                 {query ? 'Press Enter or click Search to find results' : 'Start typing to search your collection and beyond'}
               </p>

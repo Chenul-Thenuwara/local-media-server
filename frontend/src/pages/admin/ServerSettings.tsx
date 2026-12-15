@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
-import { Save, Server, Cpu, Activity, ShieldAlert, Globe } from 'lucide-react';
+import { Save, Cpu, Activity, ShieldAlert, Globe } from 'lucide-react';
+import { AdminIcon, ProcessorIcon, ServerIcon } from '../../components/icons';
 import { adminService } from '../../services/adminService';
 import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
@@ -79,7 +80,7 @@ const ServerSettings = () => {
         {/* General Settings */}
         <section className="bg-[#1a1a1a] border border-white/10 rounded-2xl p-6">
           <div className="flex items-center gap-3 mb-6">
-            <Server size={24} strokeWidth={1.75} className="text-blue-400 shrink-0" aria-hidden="true" />
+            <ServerIcon size={24} className="text-blue-400 shrink-0" />
             <div>
               <h2 className="text-xl font-semibold text-white">General</h2>
               <p className="text-sm text-gray-400">How your server appears, and the language for titles and descriptions.</p>
@@ -121,7 +122,7 @@ const ServerSettings = () => {
         {/* Transcoding Settings */}
         <section className="bg-[#1a1a1a] border border-white/10 rounded-2xl p-6">
           <div className="flex items-center gap-3 mb-6">
-            <Cpu size={24} strokeWidth={1.75} className="text-purple-400 shrink-0" aria-hidden="true" />
+            <ProcessorIcon size={24} className="text-purple-400 shrink-0" />
             <div>
               <h2 className="text-xl font-semibold text-white">Transcoding</h2>
               <p className="text-sm text-gray-400">Convert videos your browser can't play, while you watch.</p>
@@ -164,7 +165,7 @@ const ServerSettings = () => {
         {/* Advanced / Maintenance */}
         <section className="bg-[#1a1a1a] border border-white/10 rounded-2xl p-6">
           <div className="flex items-center gap-3 mb-6">
-            <ShieldAlert size={24} strokeWidth={1.75} className="text-red-400 shrink-0" aria-hidden="true" />
+            <AdminIcon size={24} className="text-red-400 shrink-0" />
             <div>
               <h2 className="text-xl font-semibold text-white">Maintenance</h2>
               <p className="text-sm text-gray-400">System availability control.</p>

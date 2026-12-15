@@ -1,10 +1,10 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { Send, Trash2, ChevronDown, Square, Copy, Check, RotateCcw, AlertTriangle } from 'lucide-react';
 import {
-  Send, Bot, User, Sparkles, Film, Music, Trash2, ChevronDown, Square, Copy, Check, RotateCcw, AlertTriangle,
-  Gem, Disc3, Tv, AudioLines, Rocket, Brain, Trophy, Clapperboard, ListMusic, Guitar, Mic2, Piano,
-  type LucideIcon,
-} from 'lucide-react';
+  AiChatIcon, AlbumIcon, ArtistIcon, GemIcon, GuitarIcon, HitsIcon, MindIcon, MoviesIcon, MusicIcon, PianoIcon,
+  PlaylistIcon, ProfileIcon, RocketIcon, TrophyIcon, TvIcon, type IconType,
+} from '../../components/icons';
 import { cn } from '../../lib/utils';
 import { getBaseUrl } from '../../lib/api';
 
@@ -29,24 +29,24 @@ const HISTORY_CHAR_BUDGET = 60000;
 const HISTORY_MAX_MESSAGES = 30;
 const SAVED_MESSAGES = 60;
 
-const TOPIC_STARTERS: Record<Topic, { icon: LucideIcon; text: string }[]> = {
+const TOPIC_STARTERS: Record<Topic, { icon: IconType; text: string }[]> = {
   all: [
-    { icon: Gem, text: 'Recommend me a hidden gem movie' },
-    { icon: Disc3, text: 'What are the best albums of this decade?' },
-    { icon: Tv, text: 'Best binge-worthy TV shows right now' },
-    { icon: AudioLines, text: 'What makes a great film score?' },
+    { icon: GemIcon, text: 'Recommend me a hidden gem movie' },
+    { icon: AlbumIcon, text: 'What are the best albums of this decade?' },
+    { icon: TvIcon, text: 'Best binge-worthy TV shows right now' },
+    { icon: HitsIcon, text: 'What makes a great film score?' },
   ],
   movies: [
-    { icon: Rocket, text: 'Best sci-fi films of all time?' },
-    { icon: Brain, text: 'Recommend a psychological thriller' },
-    { icon: Trophy, text: 'Which movie deserved to win the Oscar?' },
-    { icon: Clapperboard, text: 'Explain the ending of Inception' },
+    { icon: RocketIcon, text: 'Best sci-fi films of all time?' },
+    { icon: MindIcon, text: 'Recommend a psychological thriller' },
+    { icon: TrophyIcon, text: 'Which movie deserved to win the Oscar?' },
+    { icon: MoviesIcon, text: 'Explain the ending of Inception' },
   ],
   music: [
-    { icon: ListMusic, text: 'Recommend songs similar to Bohemian Rhapsody' },
-    { icon: Guitar, text: 'Best rock albums ever made?' },
-    { icon: Mic2, text: 'Who are the most influential artists of the 2010s?' },
-    { icon: Piano, text: 'Explain jazz music theory simply' },
+    { icon: PlaylistIcon, text: 'Recommend songs similar to Bohemian Rhapsody' },
+    { icon: GuitarIcon, text: 'Best rock albums ever made?' },
+    { icon: ArtistIcon, text: 'Who are the most influential artists of the 2010s?' },
+    { icon: PianoIcon, text: 'Explain jazz music theory simply' },
   ],
 };
 
@@ -355,7 +355,7 @@ export default function AiChat() {
       <div className="px-4 md:px-8 pt-4 md:pt-8 pb-3 md:pb-4 shrink-0 border-b border-white/5 md:border-0">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 md:gap-4">
           <div className="flex items-center gap-3 md:gap-4 min-w-0">
-            <Sparkles strokeWidth={1.75} className="w-7 h-7 md:w-8 md:h-8 text-apple-blue shrink-0" aria-hidden="true" />
+            <AiChatIcon brand className="w-7 h-7 md:w-8 md:h-8 shrink-0" />
             <div className="min-w-0">
               <div className="flex items-center gap-2">
                 <h1 className="text-2xl md:text-3xl font-bold text-white tracking-tight">AI Chat</h1>
@@ -371,9 +371,9 @@ export default function AiChat() {
             {/* Topic tabs */}
             <div className="flex flex-1 lg:flex-none items-center gap-1 bg-gray-800/60 rounded-xl p-1" role="tablist" aria-label="Topic">
               {([
-                { key: 'all',    label: 'All',    icon: Sparkles },
-                { key: 'movies', label: 'Movies', icon: Film    },
-                { key: 'music',  label: 'Music',  icon: Music   },
+                { key: 'all',    label: 'All',    icon: AiChatIcon },
+                { key: 'movies', label: 'Movies', icon: MoviesIcon    },
+                { key: 'music',  label: 'Music',  icon: MusicIcon   },
               ] as const).map(({ key, label, icon: Icon }) => (
                 <button
                   key={key}
@@ -385,7 +385,7 @@ export default function AiChat() {
                     topic === key ? 'bg-apple-blue text-white shadow-md' : 'text-gray-400 hover:text-white'
                   )}
                 >
-                  <Icon size={12} />
+                  <Icon size={14} />
                   {label}
                 </button>
               ))}
@@ -423,9 +423,7 @@ export default function AiChat() {
                 className={cn('flex gap-2 md:gap-3', message.role === 'user' ? 'justify-end' : 'justify-start')}
               >
                 {message.role === 'assistant' && (
-                  <div className="hidden sm:flex w-8 h-8 rounded-xl bg-gray-800 border border-white/10 items-center justify-center shrink-0 mt-1 text-apple-blue">
-                    <Bot size={15} />
-                  </div>
+                  <AiChatIcon size={24} brand className="hidden sm:block shrink-0 mt-2" />
                 )}
 
                 <div className={cn(
@@ -494,9 +492,7 @@ export default function AiChat() {
                 </div>
 
                 {message.role === 'user' && (
-                  <div className="hidden sm:flex w-8 h-8 rounded-xl bg-gray-800 border border-white/10 items-center justify-center shrink-0 mt-1 text-gray-400">
-                    <User size={15} />
-                  </div>
+                  <ProfileIcon size={22} className="hidden sm:block shrink-0 mt-2 text-gray-400" />
                 )}
               </motion.div>
             );
@@ -535,7 +531,7 @@ export default function AiChat() {
                 onClick={() => sendMessage(text)}
                 className="snap-start shrink-0 w-[72%] sm:w-[45%] md:w-auto flex items-start gap-3 text-left px-4 py-3 bg-gray-800/60 hover:bg-gray-800 border border-white/8 hover:border-apple-blue/40 rounded-2xl text-sm text-gray-300 hover:text-white transition-all duration-200"
               >
-                <Icon size={16} className="shrink-0 mt-0.5 text-apple-blue" aria-hidden="true" />
+                <Icon size={18} className="shrink-0 mt-px text-apple-blue" />
                 <span>{text}</span>
               </motion.button>
             ))}

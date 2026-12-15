@@ -1,5 +1,5 @@
 import { motion } from 'framer-motion';
-import { History as HistoryIcon } from 'lucide-react';
+import { HistoryIcon } from '../../components/icons';
 import { MediaCard, type MediaItem } from '../../components/media/MediaCard';
 import { useState, useEffect, useCallback } from 'react';
 import api from '../../lib/api';
@@ -83,9 +83,7 @@ const History = () => {
         </motion.div>
       ) : !loading && (
         <div className="flex flex-col items-center justify-center py-20 text-gray-500">
-          <div className="w-20 h-20 rounded-full bg-white/5 flex items-center justify-center mb-4">
-            <HistoryIcon size={40} className="opacity-50" />
-          </div>
+          <HistoryIcon size={56} brand className="mb-4" />
           <p className="text-xl font-medium text-gray-400">No history yet</p>
           <p className="text-sm mt-2">Start watching something to see it here.</p>
         </div>

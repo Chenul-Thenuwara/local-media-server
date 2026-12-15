@@ -1,5 +1,5 @@
 import { motion } from 'framer-motion';
-import { User } from 'lucide-react';
+import { ProfileIcon } from '../icons';
 import { Link } from 'react-router-dom';
 
 interface CastMember {
@@ -42,7 +42,7 @@ export function CastCarousel({ cast }: CastCarouselProps) {
                   />
                 ) : (
                   <div className="w-full h-full flex items-center justify-center text-gray-500">
-                    <User size={40} />
+                    <ProfileIcon size={40} />
                   </div>
                 )}
               </div>

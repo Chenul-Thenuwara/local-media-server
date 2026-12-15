@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Server, Monitor, Pencil, Trash2, Check, X, Loader2, AlertCircle, LogOut } from 'lucide-react';
+import { Pencil, Trash2, Check, X, Loader2, AlertCircle, LogOut } from 'lucide-react';
+import { DevicesIcon, ServerIcon } from '../../../components/icons';
 import api, { getTunnelUrl } from '../../../lib/api';
 import { getDesktop } from '../../../lib/desktop';
 import ProfileTabs from '../../../components/profile/ProfileTabs';
@@ -96,7 +97,7 @@ const DeviceSettings = () => {
 
       <section className="bg-white/5 border border-white/10 rounded-2xl p-5 sm:p-6 mb-6">
         <h2 className="flex items-center gap-2 text-lg font-semibold text-white mb-4">
-          <Server size={20} strokeWidth={1.75} className="text-apple-blue" aria-hidden="true" /> Media servers
+          <ServerIcon size={20} className="text-apple-blue" /> Media servers
         </h2>
         {!devices ? (
           !error && <p className="flex items-center gap-2 text-sm text-gray-500"><Loader2 size={14} className="animate-spin" /> Loading...</p>
@@ -156,7 +157,7 @@ const DeviceSettings = () => {
 
       <section className="bg-white/5 border border-white/10 rounded-2xl p-5 sm:p-6">
         <h2 className="flex items-center gap-2 text-lg font-semibold text-white mb-4">
-          <Monitor size={20} strokeWidth={1.75} className="text-apple-blue" aria-hidden="true" /> This device
+          <DevicesIcon size={20} className="text-apple-blue" /> This device
         </h2>
         <p className="text-sm text-white">{describeBrowser()}</p>
         <p className="text-xs text-gray-500 mt-1">

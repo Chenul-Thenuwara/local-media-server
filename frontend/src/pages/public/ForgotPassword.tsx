@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { MailCheck } from 'lucide-react';
+import { MailSentIcon } from '../../components/icons';
 import AuthLayout from '../../layouts/AuthLayout';
 import { Input } from '../../components/ui/Input';
 import { Button } from '../../components/ui/Button';
@@ -34,7 +34,7 @@ export default function ForgotPassword() {
     >
       {sent ? (
         <div role="status" className="text-center space-y-4">
-          <MailCheck size={40} strokeWidth={1.5} className="mx-auto text-apple-blue" aria-hidden="true" />
+          <MailSentIcon size={56} brand className="mx-auto" />
           <p className="text-gray-300">{sent}</p>
           <p className="text-sm text-gray-500">Didn't get it? Check your spam folder, or try again in a minute.</p>
         </div>

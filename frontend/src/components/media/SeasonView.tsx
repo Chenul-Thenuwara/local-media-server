@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Calendar, Clock, Play } from 'lucide-react';
+import { TvIcon } from '../icons';
 import api from '../../lib/api';
 
 interface Episode {
@@ -163,7 +164,7 @@ export function SeasonView({ tmdbId, seasons, localEpisodes = [], onSeasonSelect
                         />
                       ) : (
                         <div className="w-full h-full flex items-center justify-center text-gray-700">
-                          <Calendar size={32} />
+                          <TvIcon size={32} />
                         </div>
                       )}
 

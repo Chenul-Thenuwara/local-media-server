@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { X, Library, Check, AlertCircle, Film, Tv, Music, Image, Folder } from 'lucide-react';
+import { X, Check, AlertCircle } from 'lucide-react';
+import { FolderIcon, LibraryIcon, MoviesIcon, MusicIcon, PhotosIcon, TvIcon } from '../icons';
 import { cn } from '../../lib/utils';
 
 export interface AdminLibrary {
@@ -21,11 +22,11 @@ interface LibraryAccessModalProps {
 
 const typeIcon = (type: string) => {
   switch (type) {
-    case 'movie': return Film;
-    case 'tv': return Tv;
-    case 'music': return Music;
-    case 'photo': return Image;
-    default: return Folder;
+    case 'movie': return MoviesIcon;
+    case 'tv': return TvIcon;
+    case 'music': return MusicIcon;
+    case 'photo': return PhotosIcon;
+    default: return FolderIcon;
   }
 };
 
@@ -81,9 +82,7 @@ const LibraryAccessModal = ({ profileName, libraries, selectedIds, onClose, onSa
           {/* Header */}
           <div className="flex items-center justify-between px-6 py-5 border-b border-white/8">
             <div className="flex items-center gap-3 min-w-0">
-              <div className="w-10 h-10 shrink-0 rounded-2xl bg-apple-blue/15 flex items-center justify-center">
-                <Library size={18} className="text-apple-blue" />
-              </div>
+              <LibraryIcon size={28} brand className="shrink-0" />
               <div className="min-w-0">
                 <h2 id="library-access-title" className="text-base font-bold text-white leading-tight">Library Access</h2>
                 <p className="text-xs text-gray-500 leading-none mt-0.5 truncate">What {profileName} can see</p>
@@ -151,9 +150,7 @@ const LibraryAccessModal = ({ profileName, libraries, selectedIds, onClose, onSa
                         onChange={() => toggle(lib._id)}
                         className="sr-only"
                       />
-                      <div className="w-9 h-9 shrink-0 rounded-xl bg-white/5 flex items-center justify-center">
-                        <Icon size={16} className="text-gray-300" />
-                      </div>
+                      <Icon size={22} className={cn('shrink-0', checked ? 'text-apple-blue' : 'text-gray-300')} />
                       <div className="flex-1 min-w-0 text-left">
                         <p className="text-sm font-medium text-white truncate">{lib.name}</p>
                         <p className="text-xs text-gray-500 truncate" title={lib.path}>{lib.path}</p>

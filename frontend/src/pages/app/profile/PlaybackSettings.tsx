@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { History, SkipForward, Volume2, Wand2, FastForward, Check } from 'lucide-react';
+import { Check } from 'lucide-react';
+import { ConvertIcon, HistoryIcon, SkipIcon, UpNextIcon, VolumeIcon, type IconType } from '../../../components/icons';
 import ProfileTabs from '../../../components/profile/ProfileTabs';
 import { cn } from '../../../lib/utils';
 import {
@@ -54,7 +55,7 @@ function Toggle({ checked, onChange, label, hint }: { checked: boolean; onChange
   );
 }
 
-function Section({ icon: Icon, title, hint, children }: { icon: typeof History; title: string; hint: string; children: React.ReactNode }) {
+function Section({ icon: Icon, title, hint, children }: { icon: IconType; title: string; hint: string; children: React.ReactNode }) {
   return (
     <section className="bg-white/5 border border-white/10 rounded-2xl p-5 sm:p-6">
       <div className="flex items-start gap-3 mb-5">
@@ -88,7 +89,7 @@ const PlaybackSettings = () => {
       <ProfileTabs />
 
       <div className="grid gap-6">
-        <Section icon={History} title="Continue watching" hint="When you open something you stopped partway through">
+        <Section icon={HistoryIcon} title="Continue watching" hint="When you open something you stopped partway through">
           <Choice<ResumeMode>
             label="Resume behaviour"
             value={prefs.resume}
@@ -101,7 +102,7 @@ const PlaybackSettings = () => {
           />
         </Section>
 
-        <Section icon={Wand2} title="Video format" hint="Some files need converting before a browser can play them">
+        <Section icon={ConvertIcon} title="Video format" hint="Some files need converting before a browser can play them">
           <Choice<QualityMode>
             label="Video format"
             value={prefs.quality}
@@ -115,7 +116,7 @@ const PlaybackSettings = () => {
           <p className="text-xs text-gray-500 mt-3">Converting needs Transcoding turned on in Server Settings.</p>
         </Section>
 
-        <Section icon={FastForward} title="Skipping" hint="Forward and back buttons, and the arrow keys">
+        <Section icon={SkipIcon} title="Skipping" hint="Forward and back buttons, and the arrow keys">
           <Choice<5 | 10 | 15 | 30>
             label="Skip length"
             value={prefs.skipSeconds}
@@ -124,7 +125,7 @@ const PlaybackSettings = () => {
           />
         </Section>
 
-        <Section icon={SkipForward} title="Up next" hint="Near the end of a movie or episode">
+        <Section icon={UpNextIcon} title="Up next" hint="Near the end of a movie or episode">
           <Toggle
             label="Play the next title automatically"
             hint="Starts after a 10 second countdown you can cancel"
@@ -133,7 +134,7 @@ const PlaybackSettings = () => {
           />
         </Section>
 
-        <Section icon={Volume2} title="Volume" hint="The player's starting volume">
+        <Section icon={VolumeIcon} title="Volume" hint="The player's starting volume">
           <Toggle
             label="Remember my volume"
             hint="Otherwise every video starts at full volume"
