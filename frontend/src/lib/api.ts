@@ -9,6 +9,11 @@ const isOwnServer = () => !!getDesktop() || !!document.querySelector('meta[name=
 // The public address of this account's server, which the hosted site connects to
 export const getTunnelUrl = () => (isOwnServer() ? null : localStorage.getItem('tunnelUrl'));
 
+// The hosted site has no media API of its own ("/api" there is only sign-in and the like):
+// without a server address, or a build made for one fixed server, every page fails
+export const needsServer = () =>
+  __HOSTED__ && !isOwnServer() && !getTunnelUrl() && !/^https?:/.test(import.meta.env.VITE_API_URL || '');
+
 export const getBaseUrl = () => {
   const tunnelUrl = getTunnelUrl();
   if (tunnelUrl) {
