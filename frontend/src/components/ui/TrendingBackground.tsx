@@ -1,6 +1,6 @@
 // ... imports ...
 import { useEffect, useState } from 'react';
-import { motion } from 'framer-motion';
+import { motion, useReducedMotion, useSpring } from 'framer-motion';
 import api from '../../lib/api';
 
 interface Movie {
@@ -10,13 +10,18 @@ interface Movie {
 
 export default function TrendingBackground() {
   const [movies, setMovies] = useState<Movie[]>([]);
-  const [mousePos, setMousePos] = useState({ x: 0, y: 0 });
+  // Motion values, not state: state re-rendered all 200 posters on every mouse move
+  const spring = { stiffness: 150, damping: 15, mass: 0.1 };
+  const x = useSpring(0, spring);
+  const y = useSpring(0, spring);
+  const reducedMotion = useReducedMotion();
 
   useEffect(() => {
     api.get('/tmdb/trending')
       .then(res => {
         const data = res.data;
-        const results = data.results || [];
+        // Titles without a poster would show as broken images
+        const results: Movie[] = (data.results || []).filter((m: Movie) => m.poster_path);
         // Generate pool by repeatedly adding shuffled sets of the source items
         // This guarantees local uniqueness (no duplicates within each chunk)
         const finalPool: Movie[] = [];
@@ -47,16 +52,16 @@ export default function TrendingBackground() {
   }, []);
 
   useEffect(() => {
+    if (reducedMotion) return;
     const handleMouseMove = (e: MouseEvent) => {
-      // Normalize mouse position from -1 to 1
-      const x = (e.clientX / window.innerWidth) * 2 - 1;
-      const y = (e.clientY / window.innerHeight) * 2 - 1;
-      setMousePos({ x, y });
+      // Up to 20px, away from the pointer
+      x.set(((e.clientX / window.innerWidth) * 2 - 1) * -20);
+      y.set(((e.clientY / window.innerHeight) * 2 - 1) * -20);
     };
 
     window.addEventListener('mousemove', handleMouseMove);
     return () => window.removeEventListener('mousemove', handleMouseMove);
-  }, []);
+  }, [x, y, reducedMotion]);
 
   if (movies.length === 0) return <div className="fixed inset-0 bg-black" />;
 
@@ -64,19 +69,18 @@ export default function TrendingBackground() {
     <div className="fixed inset-0 z-0 overflow-hidden bg-black">
       <div className="absolute inset-0 opacity-50">
         <motion.div
-          animate={{
-            x: mousePos.x * -20, // Move 20px in opposite direction
-            y: mousePos.y * -20
-          }}
-          transition={{ type: "spring", stiffness: 150, damping: 15, mass: 0.1 }}
-          className="grid grid-cols-6 md:grid-cols-8 lg:grid-cols-10 gap-2 -rotate-12 scale-150 origin-center content-start"
+          // rotate/scale here too: x and y write `transform`, which replaces Tailwind's -rotate-12 scale-150
+          // Turns around the middle of the screen: the wall is far taller than that, and turning
+          // around its own middle swings one side out of view on phones
+          style={{ x, y, rotate: -12, scale: 1.6, originX: 0.5, originY: '50vh' }}
+          className="grid grid-cols-6 md:grid-cols-8 lg:grid-cols-10 gap-2 content-start"
         >
           {movies.map((movie, index) => (
             <motion.div
               key={`${movie.id}-${index}`}
               initial={{ opacity: 0, scale: 0.8 }}
               animate={{ opacity: 1, scale: 1 }}
-              transition={{ delay: index * 0.05 }}
+              transition={{ delay: Math.min(index * 0.02, 1.2) }}
               whileHover={{
                 scale: 1.5,
                 zIndex: 50,
@@ -86,7 +90,7 @@ export default function TrendingBackground() {
               className="aspect-[2/3] rounded-xl overflow-hidden shadow-2xl bg-white/5 cursor-default relative"
             >
               <img
-                src={`https://image.tmdb.org/t/p/w500${movie.poster_path}`}
+                src={`https://image.tmdb.org/t/p/w342${movie.poster_path}`}
                 alt=""
                 className="w-full h-full object-cover"
               />

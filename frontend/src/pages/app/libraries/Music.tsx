@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
-import { Search, Play, Disc3, Mic2, Music2, Loader2, ArrowLeft, Clock, Library, Headphones, X, AlertCircle, ExternalLink } from 'lucide-react';
+import { Search, Play, Disc3, Loader2, ArrowLeft, Clock, X, AlertCircle, ExternalLink } from 'lucide-react';
+import { AlbumIcon, ArtistIcon, HeadphonesIcon, LibraryIcon, MusicIcon, ProfileIcon } from '../../../components/icons';
 import api, { getStreamUrl } from '../../../lib/api';
 import { usePlayer, type Track } from '../../../components/music/MiniPlayer';
 import { cn } from '../../../lib/utils';
@@ -120,7 +121,7 @@ function LocalMusicTab() {
 
   if (tracks.length === 0) return (
     <div className="flex flex-col items-center justify-center py-24 text-gray-500 bg-white/5 rounded-2xl border border-white/10">
-      <Music2 size={48} className="mb-4 opacity-30" />
+      <MusicIcon size={48} className="mb-4 opacity-30" />
       <p className="font-medium text-white/60">No local music found</p>
       <p className="text-sm mt-1">Add a music library folder in Settings to scan your files</p>
     </div>
@@ -206,8 +207,8 @@ function LocalMusicTab() {
               {track.spotifyAlbumArt ? (
                 <img src={track.spotifyAlbumArt} alt={track.album || ''} className="w-10 h-10 rounded-md object-cover shrink-0" />
               ) : (
-                <div className="w-10 h-10 rounded-md bg-white/10 flex items-center justify-center shrink-0">
-                  <Music2 size={16} className="text-gray-500" />
+                <div className="w-10 h-10 flex items-center justify-center shrink-0">
+                  <MusicIcon size={22} className="text-gray-500" />
                 </div>
               )}
 
@@ -451,7 +452,7 @@ function ArtistCard({ artist }: { artist: SpotifyArtist }) {
           <img src={artist.images[0].url} alt={artist.name} className="w-full h-full object-cover" />
         ) : (
           <div className="w-full h-full flex items-center justify-center">
-            <Mic2 size={32} className="text-gray-500" />
+            <ArtistIcon size={32} className="text-gray-500" />
           </div>
         )}
       </div>
@@ -526,9 +527,7 @@ export default function Music() {
             {/* Header */}
             <motion.div initial={{ opacity: 0, y: -20 }} animate={{ opacity: 1, y: 0 }} className="mb-6">
               <div className="flex items-center gap-3 mb-2">
-                <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-green-400 to-emerald-600 flex items-center justify-center shadow-lg shadow-green-500/30">
-                  <Music2 size={20} className="text-black" />
-                </div>
+                <MusicIcon size={32} brand className="shrink-0" />
                 <div>
                   <h1 className="text-3xl font-bold text-white">Music</h1>
                   <p className="text-gray-400 text-sm">{activeSource === 'local' ? 'Your local library' : 'Powered by Spotify metadata'}</p>
@@ -548,7 +547,7 @@ export default function Music() {
                       : 'text-gray-400 hover:text-white hover:bg-white/5'
                   )}
                 >
-                  <Library size={15} />
+                  <LibraryIcon size={15} />
                   Local Library
                 </button>
                 <button
@@ -560,7 +559,7 @@ export default function Music() {
                       : 'text-gray-400 hover:text-white hover:bg-white/5'
                   )}
                 >
-                  <Headphones size={15} />
+                  <HeadphonesIcon size={15} />
                   Spotify
                 </button>
               </div>
@@ -571,9 +570,7 @@ export default function Music() {
                     {spotifyAuth.image ? (
                       <img src={spotifyAuth.image} alt={spotifyAuth.displayName} className="w-7 h-7 rounded-full object-cover border border-white/20" />
                     ) : (
-                      <div className="w-7 h-7 rounded-full bg-green-500/20 flex items-center justify-center">
-                        <Mic2 size={14} className="text-green-400" />
-                      </div>
+                      <ProfileIcon size={20} className="text-green-400 shrink-0 ml-1" />
                     )}
                     <div className="flex flex-col">
                       <span className="text-[11px] text-gray-500 font-medium leading-tight">Connected as</span>
@@ -602,7 +599,7 @@ export default function Music() {
               >
                 <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
                   <div className="flex gap-4">
-                    <Headphones size={32} strokeWidth={1.75} className="text-green-400 shrink-0" aria-hidden="true" />
+                    <HeadphonesIcon size={32} className="text-green-400 shrink-0" />
                     <div>
                       <h3 className="text-lg font-bold text-white">Full Playback with Spotify</h3>
                       <p className="text-gray-400 text-sm max-w-lg mt-0.5">
@@ -619,7 +616,7 @@ export default function Music() {
                   </button>
                 </div>
                 {/* Decorative record */}
-                <Disc3 size={120} className="absolute -right-10 -bottom-10 text-green-400/5 rotate-12" />
+                <AlbumIcon size={120} className="absolute -right-10 -bottom-10 text-green-400/5 rotate-12" />
               </motion.div>
             )}
 
@@ -691,7 +688,7 @@ export default function Music() {
               /* New Releases */
               <div>
                 <h2 className="text-xl font-bold text-white mb-5 flex items-center gap-2">
-                  <Disc3 size={20} className="text-green-400" />
+                  <AlbumIcon size={20} className="text-green-400" />
                   New Releases
                 </h2>
 

@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
-import { Lock, ShieldAlert, KeyRound } from 'lucide-react';
+import { ShieldAlert, KeyRound } from 'lucide-react';
+import { LockIcon } from '../../components/icons';
 import api from '../../lib/api';
 
 interface Profile {
@@ -183,7 +184,7 @@ const ProfileSelection = () => {
                   {/* Lock Indicator */}
                   {profile.hasPin && (
                     <div className="absolute inset-0 bg-black/40 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
-                      <Lock className="text-white w-8 h-8" />
+                      <LockIcon className="text-white w-8 h-8" />
                     </div>
                   )}
                 </div>

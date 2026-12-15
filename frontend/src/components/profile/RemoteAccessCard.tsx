@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Globe, Loader2, AlertCircle } from 'lucide-react';
+import { Loader2, AlertCircle } from 'lucide-react';
+import { RemoteIcon } from '../icons';
 import { getDesktop, type RemoteAccessState } from '../../lib/desktop';
 import { cn } from '../../lib/utils';
 
@@ -40,7 +41,7 @@ const RemoteAccessCard = () => {
     <section className="bg-white/5 border border-white/10 rounded-2xl p-5 sm:p-6 mb-6">
       <div className="flex items-start justify-between gap-4">
         <h2 id="remote-access-title" className="flex items-center gap-2 text-lg font-semibold text-white">
-          <Globe size={20} strokeWidth={1.75} className="text-apple-blue" aria-hidden="true" /> Remote access
+          <RemoteIcon size={20} className="text-apple-blue" /> Remote access
         </h2>
         <button
           type="button"

@@ -1,5 +1,6 @@
 import { useEffect, useState, useCallback, useRef } from 'react';
-import { Loader2, Images, ImagePlus, Link2, Unlink, X, Play, AlertCircle } from 'lucide-react';
+import { Loader2, ImagePlus, Link2, Unlink, X, Play, AlertCircle } from 'lucide-react';
+import { PhotosIcon } from '../icons';
 import { Button } from '../ui/Button';
 import api, { getBaseUrl } from '../../lib/api';
 
@@ -155,7 +156,7 @@ export function GoogleMediaGrid({ filter }: GoogleMediaGridProps) {
   if (!connected) {
     return (
       <div className="flex flex-col items-center justify-center py-16 px-6 text-center bg-white/5 rounded-2xl border border-white/10">
-        <Images size={40} strokeWidth={1.5} className="text-gray-400 mb-4" aria-hidden="true" />
+        <PhotosIcon size={48} brand className="mb-4" />
         <h2 className="text-xl font-bold text-white mb-2">Connect Google Photos</h2>
         <p className="text-gray-400 max-w-sm mb-6 text-sm">
           Sign in with Google, then choose the photos you want to see here. Cineora only sees the photos you pick.
@@ -189,7 +190,7 @@ export function GoogleMediaGrid({ filter }: GoogleMediaGridProps) {
         <div className="h-48 flex items-center justify-center"><Loader2 className="animate-spin text-apple-blue" size={28} /></div>
       ) : shown.length === 0 ? (
         <div className="flex flex-col items-center justify-center py-16 text-gray-500 text-center">
-          <Images size={40} strokeWidth={1.5} className="mb-4 opacity-50" aria-hidden="true" />
+          <PhotosIcon size={48} brand className="mb-4" />
           <p>Press "Choose photos" to pick {filter === 'VIDEO' ? 'videos' : 'photos'} from your Google Photos.</p>
         </div>
       ) : (

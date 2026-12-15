@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { motion } from 'framer-motion';
 import { User, Lock, Mail, Save, KeyRound, ShieldCheck, AlertCircle } from 'lucide-react';
+import { LockIcon, ProfileIcon } from '../../../components/icons';
 import api from '../../../lib/api';
 import { Button } from '../../../components/ui/Button';
 import { Input } from '../../../components/ui/Input';
@@ -145,7 +146,7 @@ const AccountSettings = () => {
           {/* Profile Section */}
           <section className="bg-white/5 border border-white/10 rounded-2xl p-6 backdrop-blur-xl">
             <div className="flex items-center gap-3 mb-6">
-              <User size={24} strokeWidth={1.75} className="text-blue-400 shrink-0" aria-hidden="true" />
+              <ProfileIcon size={24} className="text-blue-400 shrink-0" />
               <div>
                 <h2 className="text-xl font-semibold text-white">Profile Information</h2>
                 <p className="text-sm text-gray-400">Update your account details</p>
@@ -198,7 +199,7 @@ const AccountSettings = () => {
           {/* Security Section */}
           <section className="bg-white/5 border border-white/10 rounded-2xl p-6 backdrop-blur-xl">
             <div className="flex items-center gap-3 mb-6">
-              <Lock size={24} strokeWidth={1.75} className="text-purple-400 shrink-0" aria-hidden="true" />
+              <LockIcon size={24} className="text-purple-400 shrink-0" />
               <div>
                 <h2 className="text-xl font-semibold text-white">Security</h2>
                 <p className="text-sm text-gray-400">Change your password</p>

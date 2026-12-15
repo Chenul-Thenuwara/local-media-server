@@ -1,5 +1,6 @@
 import { useEffect, useState, useCallback, useRef } from 'react';
-import { Loader2, Image as ImageIcon, X, ChevronLeft, ChevronRight, ZoomIn, ZoomOut, Download } from 'lucide-react';
+import { Loader2, X, ChevronLeft, ChevronRight, ZoomIn, ZoomOut, Download } from 'lucide-react';
+import { PhotosIcon } from '../icons';
 import { motion, AnimatePresence } from 'framer-motion';
 import api, { getStreamUrl } from '../../lib/api';
 
@@ -96,7 +97,7 @@ export function LocalPhotoGrid() {
   if (photos.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center py-20 text-gray-500 bg-white/5 rounded-xl border border-white/10">
-        <ImageIcon size={48} className="mb-4 opacity-50" />
+        <PhotosIcon size={56} brand className="mb-4" />
         <p>No local photos found.</p>
         <p className="text-sm mt-2">Add a folder containing images to get started.</p>
       </div>

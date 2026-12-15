@@ -1,5 +1,6 @@
 import { motion } from 'framer-motion';
-import { Clapperboard, MonitorPlay, Check, PlusCircle } from 'lucide-react';
+import { Check, PlusCircle } from 'lucide-react';
+import { MoviesIcon, TvIcon } from '../icons';
 import { useNavigate } from 'react-router-dom';
 import { useState, useEffect } from 'react';
 import api from '../../lib/api';
@@ -169,8 +170,8 @@ export function MediaCard({ item }: MediaCardProps) {
       ) : (
         <div className="w-full h-full bg-gray-900 flex flex-col items-center justify-center p-4 text-center">
           {item.mediaType === 'tv'
-            ? <MonitorPlay size={32} strokeWidth={1.75} className="text-apple-blue mb-2" aria-hidden="true" />
-            : <Clapperboard size={32} strokeWidth={1.75} className="text-apple-blue mb-2" aria-hidden="true" />}
+            ? <TvIcon size={32} className="text-apple-blue mb-2" />
+            : <MoviesIcon size={32} className="text-apple-blue mb-2" />}
           <span className="text-sm font-medium text-gray-300 line-clamp-2 break-all">{item.filename}</span>
         </div>
       )}

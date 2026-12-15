@@ -2,7 +2,8 @@
 import { useEffect, useState } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { ArrowLeft, Calendar, FileVideo, User } from 'lucide-react';
+import { ArrowLeft, Calendar } from 'lucide-react';
+import { ProfileIcon, VideoFileIcon } from '../../components/icons';
 import { Button } from '../../components/ui/Button';
 import api from '../../lib/api';
 
@@ -106,7 +107,7 @@ export default function PersonDetail() {
                 />
               ) : (
                 <div className="w-full h-full flex items-center justify-center text-gray-500">
-                  <User size={64} />
+                  <ProfileIcon size={64} />
                 </div>
               )}
             </div>
@@ -181,7 +182,7 @@ export default function PersonDetail() {
                       />
                     ) : (
                       <div className="w-full h-full flex flex-col items-center justify-center p-4 text-center text-gray-500">
-                        <FileVideo size={32} className="mb-2" />
+                        <VideoFileIcon size={32} className="mb-2" />
                         <span className="text-xs">{credit.title || credit.name}</span>
                       </div>
                     )}

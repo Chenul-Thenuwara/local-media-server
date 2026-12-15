@@ -1,11 +1,8 @@
 import { useState, useEffect } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import {
-  Home, Compass, Search, Bookmark, Bell,
-  Film, Tv, Music, Image,
-  Shield, User, LogOut, PanelLeftClose, History, Users, MessageSquare, Wrench, type LucideIcon
-} from 'lucide-react';
+import { PanelLeftClose } from 'lucide-react';
+import { AdminIcon, AiChatIcon, BellIcon, DiscoverIcon, HistoryIcon, HomeIcon, MoviesIcon, MusicIcon, PhotosIcon, ProfileIcon, ProfilesIcon, SearchIcon, SignOutIcon, ToolIcon, TvIcon, WatchlistIcon, type IconType } from '../components/icons';
 import { cn } from '../lib/utils';
 import api from '../lib/api';
 
@@ -183,12 +180,12 @@ export default function AppLayout() {
                 </motion.p>
               )}
             </AnimatePresence>
-            <NavItem to="/home" icon={Home} collapsed={!sidebarOpen}>Home</NavItem>
-            <NavItem to="/discover" icon={Compass} collapsed={!sidebarOpen}>Discover</NavItem>
-            <NavItem to="/search" icon={Search} collapsed={!sidebarOpen}>Search</NavItem>
-            <NavItem to="/watchlist" icon={Bookmark} collapsed={!sidebarOpen}>Watchlist</NavItem>
-            <NavItem to="/history" icon={History} collapsed={!sidebarOpen}>History</NavItem>
-            <NavItem to="/ai-chat" icon={MessageSquare} collapsed={!sidebarOpen}>AI Chat</NavItem>
+            <NavItem to="/home" icon={HomeIcon} collapsed={!sidebarOpen}>Home</NavItem>
+            <NavItem to="/discover" icon={DiscoverIcon} collapsed={!sidebarOpen}>Discover</NavItem>
+            <NavItem to="/search" icon={SearchIcon} collapsed={!sidebarOpen}>Search</NavItem>
+            <NavItem to="/watchlist" icon={WatchlistIcon} collapsed={!sidebarOpen}>Watchlist</NavItem>
+            <NavItem to="/history" icon={HistoryIcon} collapsed={!sidebarOpen}>History</NavItem>
+            <NavItem to="/ai-chat" icon={AiChatIcon} collapsed={!sidebarOpen}>AI Chat</NavItem>
           </div>
 
           <div className="space-y-1">
@@ -204,10 +201,10 @@ export default function AppLayout() {
                 </motion.p>
               )}
             </AnimatePresence>
-            <NavItem to="/libraries/movies" icon={Film} collapsed={!sidebarOpen}>Movies</NavItem>
-            <NavItem to="/libraries/tv" icon={Tv} collapsed={!sidebarOpen}>TV Shows</NavItem>
-            <NavItem to="/libraries/music" icon={Music} collapsed={!sidebarOpen}>Music</NavItem>
-            <NavItem to="/libraries/photos" icon={Image} collapsed={!sidebarOpen}>Photos</NavItem>
+            <NavItem to="/libraries/movies" icon={MoviesIcon} collapsed={!sidebarOpen}>Movies</NavItem>
+            <NavItem to="/libraries/tv" icon={TvIcon} collapsed={!sidebarOpen}>TV Shows</NavItem>
+            <NavItem to="/libraries/music" icon={MusicIcon} collapsed={!sidebarOpen}>Music</NavItem>
+            <NavItem to="/libraries/photos" icon={PhotosIcon} collapsed={!sidebarOpen}>Photos</NavItem>
           </div>
 
           {isAdmin && (
@@ -224,14 +221,14 @@ export default function AppLayout() {
                   </motion.p>
                 )}
               </AnimatePresence>
-              <NavItem to="/admin" icon={Shield} collapsed={!sidebarOpen}>Admin Panel</NavItem>
-              <NavItem to="/notifications" icon={Bell} collapsed={!sidebarOpen}>Notifications</NavItem>
+              <NavItem to="/admin" icon={AdminIcon} collapsed={!sidebarOpen}>Admin Panel</NavItem>
+              <NavItem to="/notifications" icon={BellIcon} collapsed={!sidebarOpen}>Notifications</NavItem>
             </div>
           )}
         </nav>
 
         <div className="p-4 mt-2 border-t border-white/10 space-y-2">
-          <NavItem to="/profile/account" icon={User} collapsed={!sidebarOpen}>My Profile</NavItem>
+          <NavItem to="/profile/account" icon={ProfileIcon} collapsed={!sidebarOpen}>My Profile</NavItem>
           <button
             onClick={() => window.location.href = '/profiles?force=true'}
             className={cn(
@@ -240,7 +237,7 @@ export default function AppLayout() {
             )}
             title={!sidebarOpen ? "Switch User" : undefined}
           >
-            <Users size={20} className="shrink-0" />
+            <ProfilesIcon size={20} className="shrink-0" />
             <AnimatePresence>
               {sidebarOpen && (
                 <motion.span
@@ -265,7 +262,7 @@ export default function AppLayout() {
             )}
             title={!sidebarOpen ? "Sign Out" : undefined}
           >
-            <LogOut size={20} className="shrink-0" />
+            <SignOutIcon size={20} className="shrink-0" />
             <AnimatePresence>
               {sidebarOpen && (
                 <motion.span
@@ -297,7 +294,7 @@ export default function AppLayout() {
       {maintenance && (
         <div role="alertdialog" aria-labelledby="maintenance-title" className="fixed inset-0 z-[90] flex items-center justify-center bg-black/90 backdrop-blur-md p-6">
           <div className="max-w-sm text-center">
-            <Wrench size={40} strokeWidth={1.5} className="mx-auto mb-5 text-amber-400" aria-hidden="true" />
+            <ToolIcon size={40} className="mx-auto mb-5 text-amber-400" />
             <h2 id="maintenance-title" className="text-2xl font-bold text-white mb-2">Under maintenance</h2>
             <p className="text-gray-400 mb-8">{maintenance} Check back in a little while.</p>
             <div className="flex flex-col sm:flex-row gap-3 justify-center">
@@ -322,7 +319,7 @@ export default function AppLayout() {
 }
 
 
-function NavItem({ to, icon: Icon, children, collapsed }: { to: string; icon: LucideIcon; children: React.ReactNode, collapsed: boolean }) {
+function NavItem({ to, icon: Icon, children, collapsed }: { to: string; icon: IconType; children: React.ReactNode, collapsed: boolean }) {
   return (
     <NavLink
       to={to}

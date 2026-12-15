@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import api from '../../../lib/api';
 import { MediaCard, type MediaItem } from '../../../components/media/MediaCard';
 import { MediaRow } from '../../../components/media/MediaRow';
-import { MonitorPlay } from 'lucide-react';
+import { TvIcon } from '../../../components/icons';
 
 // Extend MediaItem with episode count
 interface MediaItemWithCount extends MediaItem {
@@ -79,7 +79,7 @@ export default function TVShows() {
   return (
     <div className="p-4 md:p-8 pb-20 overflow-y-auto h-full">
       <div className="flex items-center gap-3 md:gap-4 mb-6 md:mb-8">
-        <MonitorPlay size={32} strokeWidth={1.75} className="text-apple-blue shrink-0" aria-hidden="true" />
+        <TvIcon size={32} brand className="shrink-0" />
         <div>
           <h1 className="text-2xl md:text-3xl font-bold text-white tracking-tight">TV Shows</h1>
           <p className="text-gray-400 text-sm mt-1">{shows.length} series</p>
@@ -88,7 +88,7 @@ export default function TVShows() {
 
       {shows.length === 0 ? (
         <div className="flex flex-col items-center justify-center h-[50vh] text-gray-500">
-          <MonitorPlay size={48} strokeWidth={1.5} className="mb-4 opacity-50" aria-hidden="true" />
+          <TvIcon size={56} brand className="mb-4" />
           <p className="text-lg">No TV shows found in your library.</p>
           <p className="text-xs text-gray-600 mt-2">Add a folder containing TV shows to get started.</p>
         </div>

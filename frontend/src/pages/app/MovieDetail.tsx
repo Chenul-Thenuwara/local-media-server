@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { Play, ArrowLeft, Calendar, FileVideo, HardDrive, User } from 'lucide-react';
+import { Play, ArrowLeft, Calendar, HardDrive } from 'lucide-react';
+import { ProfileIcon, VideoFileIcon } from '../../components/icons';
 import { Button } from '../../components/ui/Button';
 import api from '../../lib/api';
 
@@ -239,7 +240,7 @@ export default function MovieDetail() {
               />
             ) : (
               <div className="aspect-[2/3] flex items-center justify-center flex-col gap-4 text-gray-500">
-                <FileVideo size={48} />
+                <VideoFileIcon size={48} />
                 <span>No Poster</span>
               </div>
             )}
@@ -369,7 +370,7 @@ export default function MovieDetail() {
                         />
                       ) : (
                         <div className="w-full h-full flex items-center justify-center text-gray-500">
-                          <User size={24} />
+                          <ProfileIcon size={24} />
                         </div>
                       )}
                     </div>
