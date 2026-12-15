@@ -2,7 +2,7 @@
 
 ## Current status
 
-**Cineora's releases are not code-signed yet**, up to and including v1.0.0. Windows shows
+**Cineora's releases are not code-signed yet**, up to and including v1.0.1. Windows shows
 "Unknown publisher" for them. Each release lists the installer's SHA-256 checksum so you can
 check your download.
 

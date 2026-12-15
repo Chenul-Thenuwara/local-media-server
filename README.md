@@ -133,17 +133,11 @@ notepad "$env:APPDATA\local-media-server\.env"
 Remove the `# ` in front of `TMDB_API_KEY=`, paste your key after the `=`, save, and open the app again.
 
 > [!IMPORTANT]
-> **If you install version 1.0.0, set your own sign-in secret before you use it.** That version uses a secret that is published in this repository, and opens a public address every time it starts. Later versions do neither. Run this to make a secret. In the same settings file, put it after `JWT_SECRET=` in place of the example text, remove the `# ` in front, and restart the app:
->
-> ```powershell
-> $b = New-Object byte[] 32; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b); -join ($b | ForEach-Object { $_.ToString('x2') })
-> ```
+> **Already using 1.0.0? Please update.** That version signs people in with a secret that is published in this repository, and opens a public address every time it starts. Newer versions make their own secret and ask you first. Run the new installer over the old one: your library and settings stay, and everyone signs in once more.
 
 **4. Sign up and add a folder.** The first account you create is the admin. Choose a folder, give it a name, and Cineora starts scanning.
 
 **5. Watch on another device.** On the same network, open the address shown at the top of the **Admin Panel**, such as `http://192.168.1.20:3000`, in a browser.
-
-The pictures above show the current development version, so 1.0.0 looks a little different.
 
 ### Name your files so they are recognised
 
