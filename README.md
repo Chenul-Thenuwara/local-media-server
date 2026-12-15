@@ -8,7 +8,7 @@
 ![React](https://img.shields.io/badge/React-19-61DAFB)
 ![MongoDB](https://img.shields.io/badge/MongoDB-8-47A248)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5.9-3178C6)
-![License](https://img.shields.io/badge/license-ISC-lightgrey)
+[![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
 ---
 
@@ -28,6 +28,8 @@
 - [Building for Production](#-building-for-production)
 - [Docker Setup](#-docker-setup)
 - [Contributing](#-contributing)
+- [Code signing policy](#code-signing-policy)
+- [License](#-license)
 
 ---
 
@@ -471,9 +473,11 @@ The installer bundles:
 - The Electron shell
 - Compiled backend (`backend/dist/`)
 - Built frontend (`frontend/dist/`)
-- All backend `node_modules`
+- The backend's production `node_modules`, including FFmpeg
 
-> **Note:** The `backend/.env` file is copied into the packaged app as `resources/.env`. Make sure it contains your production API keys before building.
+> **Note:** `backend/.env` is never put in the installer. The installed app reads its settings from `%APPDATA%\local-media-server\.env` and creates a commented template there on first launch.
+
+GitHub Actions builds the same installer from a clean checkout ([`windows-installer.yml`](.github/workflows/windows-installer.yml)) for every `v*` tag, and on demand from the Actions tab.
 
 ### Unpacked (for testing)
 
@@ -548,9 +552,15 @@ Supported formats:
 
 ---
 
+## Code signing policy
+
+Releases are not code-signed yet. See the [code signing policy](CODE_SIGNING_POLICY.md) for the current status, team roles and what will be signed, and the [privacy policy](PRIVACY.md) for what the app stores and sends.
+
+---
+
 ## 📄 License
 
-This project is licensed under the **ISC License**.
+Cineora is licensed under the [MIT License](LICENSE). The Windows installer also contains FFmpeg (GPL-3.0) and other open source components under their own licenses: see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ---
 
