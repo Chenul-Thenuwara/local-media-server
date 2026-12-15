@@ -106,6 +106,7 @@ describe('Logs', () => {
   it('hides keys in a printed request error, and keeps the reason', () => {
     clearLogs();
     const error = Object.assign(new Error('read ECONNRESET'), {
+      stack: 'Error: read ECONNRESET', // long lines are cut: keep the part under test in view
       code: 'ECONNRESET',
       config: { params: { api_key: 'SECRET123', query: 'Dune' }, headers: { Authorization: 'Basic U0VDUkVUOng=' }, data: '{"client_secret":"SECRET456"}' },
     });
