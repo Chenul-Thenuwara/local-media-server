@@ -1,21 +1,17 @@
-const { app, BrowserWindow } = require('electron');
+const { app, BrowserWindow, dialog, ipcMain, shell } = require('electron');
 const path = require('path');
 const { spawn } = require('child_process');
 const fs = require('fs');
 const crypto = require('crypto');
-const localtunnel = require('localtunnel');
+const { readChoice, saveChoice, createTunnel, askChoice } = require('./desktop/remoteAccess');
+
+const PORT = 3000;
 
 let mainWindow;
 let backendProcess;
-let tunnelInstance;
 
-// Prevent tunnel connection errors from crashing the Electron main process
 process.on('uncaughtException', (err) => {
-  if (err.message && (err.message.includes('localtunnel') || err.message.includes('connection refused') || err.message.includes('ECONNREFUSED'))) {
-    console.warn('[Tunnel] Connection error (suppressed):', err.message);
-  } else {
-    console.error('[Uncaught Exception]', err);
-  }
+  console.error('[Uncaught Exception]', err);
 });
 
 function getDeviceId() {
@@ -31,27 +27,20 @@ function getDeviceId() {
   }
 }
 
-async function startTunnel() {
-  console.log('Starting localtunnel...');
-  try {
-    tunnelInstance = await localtunnel({ port: 3000 });
-    console.log('Tunnel URL:', tunnelInstance.url);
-    
-    tunnelInstance.on('close', () => {
-      console.log('Tunnel closed — reconnecting in 5s...');
-      setTimeout(startTunnel, 5000);
-    });
+// The public address, only while remote access is on. The backend saves it in the database,
+// where signing in on the hosted website looks it up, and clears it when it is null.
+const tunnel = createTunnel({
+  port: PORT,
+  onUrl: (url) => {
+    console.log(url ? `[Tunnel] Remote access at ${url}` : '[Tunnel] No public address');
+    if (backendProcess?.connected) backendProcess.send({ type: 'tunnel-url', url });
+  },
+});
 
-    // Suppress unhandled errors from the tunnel connection (e.g. ECONNREFUSED)
-    tunnelInstance.on('error', (err) => {
-      console.warn('[Tunnel] Error (suppressed):', err.message);
-    });
-
-    return tunnelInstance.url;
-  } catch (e) {
-    console.error('Tunnel error:', e);
-    return null;
-  }
+function openPrivacyPolicy() {
+  return app.isPackaged
+    ? shell.openPath(path.join(process.resourcesPath, 'PRIVACY.txt'))
+    : shell.openPath(path.join(__dirname, 'PRIVACY.md'));
 }
 
 // Settings for the installed app live in its user-data folder
@@ -80,26 +69,26 @@ function ensureEnvTemplate(dir) {
   }
 }
 
-function startBackend(deviceId, tunnelUrl) {
+function startBackend(deviceId) {
   const isDev = !app.isPackaged;
 
   const env = {
     ...process.env,
     DEVICE_ID: deviceId,
-    TUNNEL_URL: tunnelUrl || '',
-    PORT: '3000'
+    TUNNEL_URL: tunnel.getUrl() || '',
+    PORT: String(PORT)
   };
 
   if (isDev) {
     const backendPath = path.join(__dirname, 'backend', 'src', 'index.ts');
+    // node directly, not npx: the IPC channel doesn't survive npx's shell on Windows
     backendProcess = spawn(
-      process.platform === 'win32' ? 'npx.cmd' : 'npx',
-      ['ts-node', backendPath],
+      'node',
+      ['-r', 'ts-node/register', backendPath],
       {
         cwd: path.join(__dirname, 'backend'),
         env,
-        stdio: 'pipe',
-        shell: process.platform === 'win32'
+        stdio: ['pipe', 'pipe', 'pipe', 'ipc']
       }
     );
   } else {
@@ -115,13 +104,38 @@ function startBackend(deviceId, tunnelUrl) {
       {
         cwd: dataDir, // a real folder (not inside the archive); holds the .env
         env: { ...env, ELECTRON_RUN_AS_NODE: '1' },
-        stdio: 'pipe'
+        stdio: ['pipe', 'pipe', 'pipe', 'ipc']
       }
     );
   }
 
   backendProcess.stdout.on('data', (data) => console.log(`[Backend]: ${data}`));
   backendProcess.stderr.on('data', (data) => console.error(`[Backend Area]: ${data}`));
+}
+
+// Vite picks the next available port if 5173 is busy: read from env or use the default
+const appUrl = () => (app.isPackaged
+  ? `http://localhost:${PORT}`
+  : `http://localhost:${process.env.VITE_PORT || 5173}`);
+
+// Profile > Devices in the app's own window reads and changes the remote access choice
+function handleRemoteAccess() {
+  const userData = app.getPath('userData');
+  const state = () => ({ enabled: readChoice(userData) === true, url: tunnel.getUrl() });
+  const fromOurPage = (event) => {
+    if (new URL(event.senderFrame.url).origin !== appUrl()) throw new Error('Not allowed');
+  };
+  ipcMain.handle('remote-access:get', (event) => {
+    fromOurPage(event);
+    return state();
+  });
+  ipcMain.handle('remote-access:set', (event, enabled) => {
+    fromOurPage(event);
+    if (enabled !== true) tunnel.stop(); // even if saving the choice fails
+    saveChoice(userData, enabled === true);
+    if (enabled === true) tunnel.start();
+    return state();
+  });
 }
 
 function createWindow() {
@@ -132,20 +146,13 @@ function createWindow() {
     icon: path.join(__dirname, 'assets', 'icon.png'),
     webPreferences: {
       nodeIntegration: false,
-      contextIsolation: true
+      contextIsolation: true,
+      preload: path.join(__dirname, 'desktop', 'preload.js')
     }
   });
 
-  const isDev = !app.isPackaged;
-
-  if (isDev) {
-    // Vite picks the next available port if 5173 is busy — read from env or try common ports
-    const vitePort = process.env.VITE_PORT || 5173;
-    mainWindow.loadURL(`http://localhost:${vitePort}`);
-    mainWindow.webContents.openDevTools();
-  } else {
-    mainWindow.loadURL('http://localhost:3000');
-  }
+  mainWindow.loadURL(appUrl());
+  if (!app.isPackaged) mainWindow.webContents.openDevTools();
 
   mainWindow.on('closed', function () {
     mainWindow = null;
@@ -153,15 +160,26 @@ function createWindow() {
 }
 
 app.whenReady().then(async () => {
+  const userData = app.getPath('userData');
+  // 1.0.0 always opened the tunnel and kept no choice, but it left its device ID
+  const upgraded = fs.existsSync(path.join(userData, 'device_id.txt'));
+
+  // 1. Ask about remote access if the installer hasn't. Nothing is opened before the answer.
+  let remoteAccess = readChoice(userData);
+  if (remoteAccess === null) {
+    remoteAccess = await askChoice({ dialog, openPrivacyPolicy, upgraded });
+    saveChoice(userData, remoteAccess);
+  }
+  handleRemoteAccess();
+
   const deviceId = getDeviceId();
   console.log('App started with Device ID:', deviceId);
-  
-  // 1. Establish secure tunnel first
-  const tunnelUrl = await startTunnel();
-  
-  // 2. Start backend and pass the tunnel URL via ENV
-  startBackend(deviceId, tunnelUrl);
-  
+
+  // 2. Start the backend. It gets the public address over IPC when there is one, so the app
+  // also opens without an internet connection.
+  startBackend(deviceId);
+  if (remoteAccess) tunnel.start();
+
   // Wait a moment for the backend to start
   setTimeout(createWindow, 2000);
 });
@@ -179,14 +197,7 @@ function killBackend() {
     }
     backendProcess = null;
   }
-  if (tunnelInstance) {
-    try {
-      tunnelInstance.close();
-    } catch (e) {
-      // ignore
-    }
-    tunnelInstance = null;
-  }
+  tunnel.stop();
 }
 
 app.on('before-quit', killBackend);

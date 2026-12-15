@@ -13,6 +13,7 @@ const toView = async (device: any) => ({
   name: device.name,
   lastSeen: device.lastSeen,
   online: isOnline(device.lastSeen),
+  remoteAccess: !!device.tunnelUrl,
   isThisServer: device.deviceId === process.env.DEVICE_ID,
   libraries: await Library.countDocuments({ deviceId: device.deviceId }),
 });

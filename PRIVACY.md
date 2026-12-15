@@ -14,19 +14,32 @@ from an installation you run with your own database.
   hashed passwords and PINs, file names and paths, watchlists, watch history and playback
   positions, and the access tokens for Spotify and Google Photos if you connect them.
 - **Server settings and API keys** are in a `.env` file in `%APPDATA%\local-media-server`,
-  along with a randomly generated device ID.
+  along with a randomly generated device ID and your choice about remote access.
 - **The browser** keeps your sign-in, playback preferences and AI chat history.
 
 ## What is sent over the network
 
-### Every time the desktop app starts
+### Only if you turn on remote access
 
-- **Remote access tunnel.** The app opens a public `*.loca.lt` address through the
+Remote access is off until you turn it on. The installer asks, or the app does the first
+time it starts, and you can change it at any time in the desktop app under
+Profile > Devices.
+
+- **While it is on**, the app opens a public `*.loca.lt` address through the
   [localtunnel](https://github.com/localtunnel/localtunnel) service, so you can reach your
   server from elsewhere, and saves that address in your database. Anyone with the address
   can reach the server's sign-in page. Traffic through it, including streamed video, passes
-  through localtunnel's servers. **There is currently no setting to turn this off.**
+  through localtunnel's servers.
+- **While it is off**, the app does not contact localtunnel, and it removes the saved
+  address from your database.
+
+Version 1.0.0 opened this address every time it started, without asking. Later versions ask
+people who used 1.0.0 too, and keep it off until they answer.
+
+### Every time the app is opened
+
 - **Fonts** are loaded from Google Fonts, which sees your IP address.
+- **Posters on the welcome page** are loaded from TMDB, if the server has a TMDB key.
 
 ### When libraries are scanned or browsed
 
@@ -48,7 +61,7 @@ from an installation you run with your own database.
 ### On a hosted web app
 
 A copy of the web app hosted on Vercel uses Vercel Web Analytics and Speed Insights, which
-record page views and loading performance.
+record page views and loading performance. The desktop app does not contain this code.
 ([Vercel's privacy information](https://vercel.com/docs/analytics/privacy-policy))
 
 ## Removing your data

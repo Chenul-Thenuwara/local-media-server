@@ -181,7 +181,15 @@ describe('Device discovery', () => {
     jest.spyOn(Library, 'distinct').mockResolvedValue([] as any);
     expect(await findOwnerDevice(OWNER)).toBeNull();
     // Only queries scoped to this owner; no "most recent device" fallback
-    for (const call of findOne.mock.calls) expect(call[0]).toEqual({ ownerId: OWNER });
+    for (const call of findOne.mock.calls) expect(call[0]).toMatchObject({ ownerId: OWNER });
+  });
+
+  it('skips servers without a public address (remote access off)', async () => {
+    const findOne = jest.spyOn(Device, 'findOne').mockReturnValue({ sort: jest.fn().mockResolvedValue(null) } as any);
+    jest.spyOn(Library, 'distinct').mockResolvedValue(['pc-1'] as any);
+    await findOwnerDevice(OWNER);
+    expect(findOne).toHaveBeenCalledTimes(2);
+    for (const call of findOne.mock.calls) expect(call[0]).toMatchObject({ tunnelUrl: { $nin: [null, ''] } });
   });
 
   it('finds an unclaimed server that holds the account\'s libraries', async () => {

@@ -26,6 +26,7 @@
 - [API Reference](#-api-reference)
 - [CI/CD Pipeline](#-cicd-pipeline)
 - [Building for Production](#-building-for-production)
+- [Remote Access](#-remote-access)
 - [Docker Setup](#-docker-setup)
 - [Contributing](#-contributing)
 - [Code signing policy](#code-signing-policy)
@@ -38,8 +39,8 @@
 Cineora is a **desktop application** that runs a full MERN (MongoDB, Express, React, Node.js) stack locally on your machine. When launched, the Electron shell:
 
 1. Generates a unique persistent **device ID**
-2. Opens a **localtunnel** to make your server reachable from other devices
-3. Spawns the **Express/Node.js backend** (passing the device ID and tunnel URL)
+2. Spawns the **Express/Node.js backend** (passing the device ID)
+3. Opens a **localtunnel** so you can reach your server from outside your home, only if you turned on [remote access](#-remote-access)
 4. Loads the **React/Vite frontend** in the Electron window
 
 Your local media folders are automatically scanned on startup. Files are matched against TMDB and Spotify for rich metadata (posters, ratings, episode guides, album art) and stored in MongoDB.
@@ -140,7 +141,7 @@ The frontend talks to the backend exclusively via `http://localhost:3000/api`. I
 | **Metadata APIs** | TMDB API, Spotify Web API |
 | **Music Playback** | Spotify Web Playback SDK |
 | **Photos** | Google Photos API (OAuth 2.0) |
-| **Tunneling** | localtunnel (remote access) |
+| **Tunneling** | localtunnel (remote access, off by default) |
 | **Testing (BE)** | Jest, ts-jest, Supertest |
 | **Testing (FE)** | Vitest, Testing Library |
 | **CI/CD** | GitHub Actions |
@@ -153,6 +154,7 @@ The frontend talks to the backend exclusively via `http://localhost:3000/api`. I
 ```
 local-media-server/
 ├── main.js                    # Electron entry point
+├── desktop/                   # Electron: remote access tunnel and window preload
 ├── package.json               # Root: Electron + electron-builder config
 ├── docker-compose.yml         # Docker dev environment
 │
@@ -343,6 +345,7 @@ TUNNEL_URL=
 | `npm run build` | Build both frontend and backend for production |
 | `npm run pack` | Build + package into unpacked Electron app |
 | `npm run dist` | Build + create distributable installer (NSIS on Windows) |
+| `npm test` | Test the desktop app's remote access code |
 
 ### Backend (`cd backend`)
 
@@ -486,6 +489,19 @@ npm run pack
 ```
 
 Outputs an unpacked app directory in `dist/` without creating an installer.
+
+---
+
+## 🌍 Remote Access
+
+Remote access gives the computer running Cineora a public `*.loca.lt` address through [localtunnel](https://github.com/localtunnel/localtunnel). You need it to sign in on a hosted copy of the web app, or to watch away from home. Your own computer and home network work without it.
+
+- **It is off until you turn it on.** The installer asks. If it was installed silently, the app asks on first launch.
+- **Change it** in the desktop app under **Profile > Devices**. It takes effect immediately.
+- **While it is off**, the app makes no connection to localtunnel and clears the saved address from the database, so the hosted site doesn't send anyone to a dead address.
+- **Upgrading from 1.0.0**, which always had it on: you are asked the same question, and it stays off until you answer.
+
+The choice is stored in `%APPDATA%\local-media-server\remote-access.json`. Anyone who has the address can reach your sign-in page, so use strong passwords and set your own `JWT_SECRET`. See the [privacy policy](PRIVACY.md) for what is sent.
 
 ---
 

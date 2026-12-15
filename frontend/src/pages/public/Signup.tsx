@@ -44,6 +44,8 @@ export default function Signup() {
       
       if (res.data.tunnelUrl) {
         localStorage.setItem('tunnelUrl', res.data.tunnelUrl);
+      } else {
+        localStorage.removeItem('tunnelUrl'); // from an earlier sign-in
       }
       
       // Same path as login: picking a profile fills in the user's role and name,

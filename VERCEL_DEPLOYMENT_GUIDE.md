@@ -37,7 +37,7 @@ Cineora uses a **hybrid edge architecture**:
 ```
 
 1. **Vercel Cloud Edge**: Hosts the React SPA frontend and serverless API endpoints (`/api/auth/*`, `/api/health`, `/api/spotify/*`, `/api/tmdb/*`).
-2. **Device Discovery on Login**: When you sign in on Vercel, the API checks MongoDB for your desktop server's registered `tunnelUrl`.
+2. **Device Discovery on Login**: When you sign in on Vercel, the API checks MongoDB for your desktop server's registered `tunnelUrl`. There is one only while [remote access](README.md#-remote-access) is turned on in the desktop app (Profile > Devices).
 3. **Local Media Streaming**: Heavy media streaming (`/api/stream/:id`) streams directly through your desktop server's secure tunnel URL, keeping your local files on your home machine while enabling worldwide web access.
 
 ---
@@ -102,7 +102,7 @@ Configure these in your Vercel Project Settings under **Settings ➔ Environment
 ## 📊 Configuring Vercel Monitoring
 
 ### 1. Web Analytics (Real-Time Visitor & Traffic Tracking)
-- The `@vercel/analytics` package has been integrated into `frontend/src/App.tsx`.
+- The `@vercel/analytics` package is used in `frontend/src/components/HostedAnalytics.tsx`, which is only included in builds made on Vercel.
 - **To view metrics:**
   1. Open your project on the [Vercel Dashboard](https://vercel.com).
   2. Navigate to the **"Analytics"** tab.
@@ -110,7 +110,7 @@ Configure these in your Vercel Project Settings under **Settings ➔ Environment
   4. You will see live visitor counts, top pages (`/home`, `/discover`, `/libraries/movies`), referrers, devices, operating systems, and countries.
 
 ### 2. Speed Insights (Core Web Vitals & Performance)
-- The `@vercel/speed-insights` package has been integrated into `frontend/src/App.tsx`.
+- The `@vercel/speed-insights` package is used in the same file.
 - **To view metrics:**
   1. Open your project on the Vercel Dashboard.
   2. Navigate to the **"Speed Insights"** tab.

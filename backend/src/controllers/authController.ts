@@ -59,9 +59,10 @@ export const login = async (req: Request, res: Response): Promise<void> => {
       return;
     }
 
-    // Only this account's own server: the old fallback ("most recently seen device")
-    // could point a user at another account's server
-    const device = await findOwnerDevice(String(user.managedBy || user._id));
+    // A desktop server answers for itself: its public address would send someone at home
+    // out through the tunnel and back. Elsewhere, only this account's own server: the old
+    // fallback ("most recently seen device") could point a user at another account's server.
+    const device = process.env.DEVICE_ID ? null : await findOwnerDevice(String(user.managedBy || user._id));
 
     res.json({
       _id: user.id,

@@ -4,20 +4,22 @@ import { Link } from 'react-router-dom';
 import TrendingBackground from '../../components/ui/TrendingBackground';
 import { useRef } from 'react';
 
-const MARQUEE_ITEMS = ['MOVIES', 'TV SHOWS', 'MUSIC', 'PHOTOS', 'AI POWERED', 'SELF HOSTED', 'PRIVATE', 'UNLIMITED'];
+const MARQUEE_ITEMS = ['MOVIES', 'TV SHOWS', 'MUSIC', 'PHOTOS', 'AI POWERED', 'SELF HOSTED', 'OPEN SOURCE', 'UNLIMITED'];
+
+const PRIVACY_POLICY_URL = 'https://github.com/Chenul-Thenuwara/local-media-server/blob/HEAD/PRIVACY.md';
 
 const features = [
   {
     num: '01',
     icon: HardDrive,
     title: 'Self-Hosted',
-    desc: 'Your files stay on your hardware. Complete ownership with zero cloud dependency. Your server, your rules.',
+    desc: 'Your media files stay on your own hardware, and Cineora never uploads copies of them. Your server, your rules.',
   },
   {
     num: '02',
     icon: ShieldCheck,
-    title: 'Private & Secure',
-    desc: 'No data tracking or analytics. What you watch is strictly your business. End-to-end privacy guaranteed.',
+    title: 'You Decide What Is Shared',
+    desc: 'No ads, and no analytics in the desktop app. Reaching your server from outside your home is off until you turn it on.',
   },
   {
     num: '03',
@@ -133,7 +135,7 @@ export default function Welcome() {
           className="mt-6 md:mt-8 text-white/50 text-base md:text-lg max-w-lg leading-relaxed tracking-wide px-4"
         >
           Stream your entire collection  movies, shows, music and photos  from your own server.
-          No subscriptions. No tracking.
+          No subscriptions. No ads.
         </motion.p>
 
         {/* Media type badges */}
@@ -230,7 +232,7 @@ export default function Welcome() {
             <h2 className="text-4xl md:text-7xl font-black tracking-[-0.03em] leading-tight text-white">
               Built for<br />
               <span className="text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-purple-500">
-                privacy first.
+                your own server.
               </span>
             </h2>
           </motion.div>
@@ -268,7 +270,7 @@ export default function Welcome() {
           {[
             { val: '4K', label: 'Quality Support' },
             { val: 'HLS', label: 'Adaptive Streaming' },
-            { val: '100%', label: 'Private & Local' },
+            { val: 'MIT', label: 'Open Source License' },
             { val: 'AI', label: 'Smart Recommendations' },
           ].map((stat, i) => (
             <motion.div
@@ -323,6 +325,10 @@ export default function Welcome() {
         <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
           <span className="text-white/20 text-xs tracking-[0.3em] uppercase font-bold">Cineora</span>
           <span className="text-white/15 text-[10px] md:text-xs tracking-widest text-center">Your Personal Media Universe</span>
+          <span className="text-white/50 text-xs text-center">
+            {__HOSTED__ && 'This website measures page views and loading times. '}
+            <a href={PRIVACY_POLICY_URL} target="_blank" rel="noreferrer" className="underline hover:text-white transition-colors">Privacy policy</a>
+          </span>
         </div>
       </footer>
 
