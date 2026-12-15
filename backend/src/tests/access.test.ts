@@ -50,7 +50,7 @@ describe('Library access for managed profiles', () => {
 });
 
 describe('Admin and profile endpoints', () => {
-  const secret = process.env.JWT_SECRET || 'dev_jwt_secret_change_in_production';
+  const secret = process.env.JWT_SECRET!;
   const app = express();
   app.use(express.json());
   app.use('/api', routes);

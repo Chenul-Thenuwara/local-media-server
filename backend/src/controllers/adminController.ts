@@ -8,6 +8,7 @@ import Media from '../models/Media';
 import fs from 'fs';
 import ffmpegStatic from 'ffmpeg-static';
 import { getOwnerId, resolveOwnLibraryIds } from '../utils/libraryAccess';
+import { isPublishedSecret } from '../utils/jwtSecret';
 import { getActiveStreams } from '../utils/activeStreams';
 
 // Real checks behind the dashboard's health badge (it used to always say "Good")
@@ -15,7 +16,7 @@ const checkHealth = (libraries: { name: string; path?: string }[]) => {
   const issues: string[] = [];
   if (mongoose.connection.readyState !== 1) issues.push('Database connection is down');
   if (!process.env.TMDB_API_KEY) issues.push('TMDB_API_KEY is not set: no posters or movie details');
-  if (!process.env.JWT_SECRET) issues.push('JWT_SECRET is not set: sign-ins use an insecure default key');
+  if (isPublishedSecret()) issues.push('JWT_SECRET is an example value anyone can look up: replace it with your own');
   const ffmpegPath = String(ffmpegStatic || '').replace(/app\.asar([\\/])/, 'app.asar.unpacked$1');
   if (!ffmpegPath || !fs.existsSync(ffmpegPath)) issues.push('The video converter (ffmpeg) is missing: transcoding will fail');
   if (os.freemem() / os.totalmem() < 0.05) issues.push('The computer is almost out of memory');

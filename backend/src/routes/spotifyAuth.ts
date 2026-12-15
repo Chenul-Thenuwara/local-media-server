@@ -3,6 +3,7 @@ import axios from 'axios';
 import jwt from 'jsonwebtoken';
 import { protect } from '../middleware/authMiddleware';
 import User from '../models/User';
+import { getJwtSecret } from '../utils/jwtSecret';
 import { getUserIdFromPayload } from '../utils/tokenPayload';
 
 const router = Router();
@@ -34,16 +35,15 @@ router.get('/login', (req: Request, res: Response) => {
   // Identify the user now, then put a short-lived token holding only the user id
   // into the OAuth state. The state travels through Spotify and the browser URL,
   // so it must not be the user's long-lived login token.
-  const jwtSecret = process.env.JWT_SECRET || 'dev_jwt_secret_change_in_production';
   let userId: string | undefined;
   try {
-    userId = getUserIdFromPayload(jwt.verify(lmsToken, jwtSecret));
+    userId = getUserIdFromPayload(jwt.verify(lmsToken, getJwtSecret()));
   } catch {
     return res.status(401).json({ error: 'Invalid or expired token' });
   }
   if (!userId) return res.status(401).json({ error: 'Invalid token' });
 
-  const stateToken = jwt.sign({ id: userId }, jwtSecret, { expiresIn: '10m' });
+  const stateToken = jwt.sign({ id: userId }, getJwtSecret(), { expiresIn: '10m' });
   const state = Buffer.from(JSON.stringify({ t: stateToken })).toString('base64url');
 
   const params = new URLSearchParams({
@@ -76,8 +76,7 @@ router.get('/callback', async (req: Request, res: Response) => {
     const lmsToken = decoded.t as string;
 
     // Verify LMS JWT to get userId
-    const jwtSecret = process.env.JWT_SECRET || 'dev_jwt_secret_change_in_production';
-    const userId = getUserIdFromPayload(jwt.verify(lmsToken, jwtSecret));
+    const userId = getUserIdFromPayload(jwt.verify(lmsToken, getJwtSecret()));
     if (!userId) {
       return res.redirect(`${FRONTEND_MUSIC}?spotify=error`);
     }

@@ -14,7 +14,8 @@ from an installation you run with your own database.
   hashed passwords and PINs, file names and paths, watchlists, watch history and playback
   positions, and the access tokens for Spotify and Google Photos if you connect them.
 - **Server settings and API keys** are in a `.env` file in `%APPDATA%\local-media-server`,
-  along with a randomly generated device ID and your choice about remote access.
+  along with a randomly generated device ID, a random secret that signs your sign-ins
+  (`jwt-secret.txt`), and your choice about remote access.
 - **The browser** keeps your sign-in, playback preferences and AI chat history.
 
 ## What is sent over the network

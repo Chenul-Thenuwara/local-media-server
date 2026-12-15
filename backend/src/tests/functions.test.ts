@@ -64,7 +64,7 @@ describe('Auth Middleware Security Functions', () => {
   app.get('/api/protected', protect, (req, res) => res.json({ success: true, user: (req as any).user }));
   app.get('/api/admin-only', protect, admin, (req, res) => res.json({ admin: true }));
 
-  const secret = process.env.JWT_SECRET || 'dev_jwt_secret_change_in_production';
+  const secret = process.env.JWT_SECRET!;
 
   beforeEach(() => {
     jest.restoreAllMocks();

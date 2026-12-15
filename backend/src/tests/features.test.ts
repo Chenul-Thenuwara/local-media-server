@@ -21,7 +21,7 @@ const OWNER = '507f1f77bcf86cd799439011';
 const KID = '507f1f77bcf86cd799439033';
 const OTHER_OWNER = '507f1f77bcf86cd7994390ee';
 const LIB = '507f1f77bcf86cd7994390a1';
-const secret = process.env.JWT_SECRET || 'dev_jwt_secret_change_in_production';
+const secret = process.env.JWT_SECRET!;
 const bearer = (id: string) => `Bearer ${jwt.sign({ id }, secret)}`;
 
 const app = express();

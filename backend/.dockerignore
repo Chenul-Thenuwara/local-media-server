@@ -1,0 +1,2 @@
+# Never bake a local secret into an image
+jwt-secret.txt*
