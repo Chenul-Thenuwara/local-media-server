@@ -55,7 +55,7 @@ async function startTunnel() {
 }
 
 // Settings for the installed app live in its user-data folder
-// (e.g. %APPDATA%\Local Media Server\.env on Windows); the backend reads .env from
+// (%APPDATA%\local-media-server\.env on Windows: Electron uses package.json's name); the backend reads .env from
 // its working directory. Write a commented template on first run so it's easy to find.
 function ensureEnvTemplate(dir) {
   const envPath = path.join(dir, '.env');
