@@ -1,14 +1,14 @@
 import { Request, Response } from 'express';
 import User from '../models/User';
 import jwt from 'jsonwebtoken';
+import { getJwtSecret } from '../utils/jwtSecret';
 import { findOwnerDevice } from '../services/deviceService';
 import { newResetToken, hashToken, isEmailConfigured, sendResetEmail } from '../services/passwordReset';
 
 // "Remember me" keeps the session for 30 days; otherwise it lasts a day
 // (and the web app also forgets it when the browser closes)
 const generateToken = (id: string, remember = true) => {
-  const secret = process.env.JWT_SECRET || 'dev_jwt_secret_change_in_production';
-  return jwt.sign({ id }, secret, {
+  return jwt.sign({ id }, getJwtSecret(), {
     expiresIn: remember ? '30d' : '1d',
   });
 };
@@ -59,9 +59,10 @@ export const login = async (req: Request, res: Response): Promise<void> => {
       return;
     }
 
-    // Only this account's own server: the old fallback ("most recently seen device")
-    // could point a user at another account's server
-    const device = await findOwnerDevice(String(user.managedBy || user._id));
+    // A desktop server answers for itself: its public address would send someone at home
+    // out through the tunnel and back. Elsewhere, only this account's own server: the old
+    // fallback ("most recently seen device") could point a user at another account's server.
+    const device = process.env.DEVICE_ID ? null : await findOwnerDevice(String(user.managedBy || user._id));
 
     res.json({
       _id: user.id,

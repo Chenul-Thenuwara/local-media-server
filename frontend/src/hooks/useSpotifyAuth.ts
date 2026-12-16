@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import api from '../lib/api';
+import api, { getTunnelUrl } from '../lib/api';
 
 interface SpotifyStatus {
   connected: boolean;
@@ -49,7 +49,7 @@ export function useSpotifyAuth() {
   const connect = () => {
     const token = localStorage.getItem('token');
     if (!token) return;
-    const tunnelUrl = localStorage.getItem('tunnelUrl') || '';
+    const tunnelUrl = getTunnelUrl() || '';
     const loginUrl = `${tunnelUrl}/api/spotify/auth/login?token=${token}`;
     
     // Open in a popup window centered on screen

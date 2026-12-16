@@ -1,10 +1,8 @@
 import { useEffect, useState, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import {
-  Bell, Clapperboard, MonitorPlay, Music, Disc3, Star, Calendar,
-  RefreshCw, ExternalLink, Play, ChevronRight, Headphones, Radio, TrendingUp
-} from 'lucide-react';
+import { Star, Calendar, RefreshCw, ExternalLink, Play, ChevronRight } from 'lucide-react';
+import { AlbumIcon, BellIcon, HeadphonesIcon, HitsIcon, MoviesIcon, MusicIcon, TopRatedIcon, TvIcon } from '../../components/icons';
 import api from '../../lib/api';
 
 // ─── Types ───────────────────────────────────────────────────────────────────
@@ -148,7 +146,7 @@ const MediaCard = ({ item, onClick, index }: { item: MediaItem; onClick: () => v
     <div className="relative w-36 h-52 rounded-xl overflow-hidden mb-2 bg-white/5">
       {item.posterPath
         ? <img src={TMDB_IMG(item.posterPath)} alt={item.title} className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110" loading="lazy" />
-        : <div className="w-full h-full flex items-center justify-center text-gray-600"><Clapperboard strokeWidth={1.5} size={32} /></div>
+        : <div className="w-full h-full flex items-center justify-center text-gray-600"><MoviesIcon size={32} /></div>
       }
       <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity flex items-end p-3">
         <div className="w-8 h-8 bg-white/20 backdrop-blur-md rounded-full flex items-center justify-center">
@@ -176,7 +174,7 @@ const ListCard = ({ item, onClick, index }: { item: MediaItem; onClick: () => vo
     <div className="w-14 h-20 rounded-lg overflow-hidden shrink-0 bg-white/5">
       {item.posterPath
         ? <img src={TMDB_IMG(item.posterPath, 'w154')} alt={item.title} className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500" loading="lazy" />
-        : <div className="w-full h-full flex items-center justify-center text-gray-600"><Clapperboard strokeWidth={1.5} size={20} /></div>
+        : <div className="w-full h-full flex items-center justify-center text-gray-600"><MoviesIcon size={20} /></div>
       }
     </div>
     <div className="flex-1 min-w-0">
@@ -202,7 +200,7 @@ const AlbumCard = ({ album, index }: { album: SpotifyAlbum; index: number }) => 
     <div className="relative w-36 h-36 rounded-xl overflow-hidden mb-2 bg-white/5">
       {album.images?.[0]?.url
         ? <img src={album.images[0].url} alt={album.name} className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110" loading="lazy" />
-        : <div className="w-full h-full flex items-center justify-center text-gray-600"><Disc3 size={32} /></div>
+        : <div className="w-full h-full flex items-center justify-center text-gray-600"><AlbumIcon size={32} /></div>
       }
       <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
         <div className="w-10 h-10 bg-green-500 rounded-full flex items-center justify-center shadow-lg shadow-green-500/40">
@@ -230,7 +228,7 @@ const TrackRow = ({ track, index }: { track: SpotifyTrack; index: number }) => (
     <div className="w-10 h-10 rounded-lg overflow-hidden shrink-0 bg-white/5">
       {track.album?.images?.[0]?.url
         ? <img src={track.album.images[0].url} alt={track.album.name} className="w-full h-full object-cover" loading="lazy" />
-        : <div className="w-full h-full flex items-center justify-center text-gray-600"><Music size={14} /></div>
+        : <div className="w-full h-full flex items-center justify-center text-gray-600"><MusicIcon size={14} /></div>
       }
     </div>
     <div className="flex-1 min-w-0">
@@ -335,8 +333,8 @@ export default function Notifications() {
   }, [refreshKey]);
 
   const tabs = [
-    { id: 'movies' as const, label: 'Movies & TV', icon: Clapperboard },
-    { id: 'music' as const, label: 'Music', icon: Music },
+    { id: 'movies' as const, label: 'Movies & TV', icon: MoviesIcon },
+    { id: 'music' as const, label: 'Music', icon: MusicIcon },
   ];
 
   return (
@@ -351,7 +349,7 @@ export default function Notifications() {
         <div className="relative px-6 pt-8 pb-6 md:px-10 md:pt-10">
           <div className="flex items-start justify-between gap-4">
             <div className="flex items-center gap-3">
-              <Bell size={28} strokeWidth={1.75} className="text-purple-400 shrink-0" aria-hidden="true" />
+              <BellIcon size={30} brand className="shrink-0" />
               <div>
                 <h1 className="text-2xl md:text-3xl font-bold text-white tracking-tight">What's New</h1>
                 <p className="text-xs text-gray-500">Updated live from TMDB &amp; Spotify</p>
@@ -392,7 +390,7 @@ export default function Notifications() {
 
               {/* Trending Movies */}
               <section>
-                <SectionHeader icon={Clapperboard} title="Trending Movies" subtitle="Most popular movies right now" color="bg-blue-500/15 text-blue-400" badge="Hot" />
+                <SectionHeader icon={MoviesIcon} title="Trending Movies" subtitle="Most popular movies right now" color="bg-blue-500/15 text-blue-400" badge="Hot" />
                 {moviesError
                   ? <p className="text-gray-600 text-sm py-4">Could not load movies. Check your TMDB API key.</p>
                   : <HScroll>{moviesLoading
@@ -406,7 +404,7 @@ export default function Notifications() {
 
               {/* Trending TV */}
               <section>
-                <SectionHeader icon={MonitorPlay} title="Top Rated TV Shows" subtitle="Best TV shows by rating" color="bg-purple-500/15 text-purple-400" badge="Top Rated" />
+                <SectionHeader icon={TvIcon} title="Top Rated TV Shows" subtitle="Best TV shows by rating" color="bg-purple-500/15 text-purple-400" badge="Top Rated" />
                 {tvError
                   ? <p className="text-gray-600 text-sm py-4">Could not load TV data.</p>
                   : <HScroll>{tvLoading
@@ -421,7 +419,7 @@ export default function Notifications() {
               {/* Two column: Top Rated Movies + Top TV */}
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
                 <section>
-                  <SectionHeader icon={TrendingUp} title="All-Time Top Movies" subtitle="Highest rated movies ever" color="bg-amber-500/15 text-amber-400" />
+                  <SectionHeader icon={TopRatedIcon} title="All-Time Top Movies" subtitle="Highest rated movies ever" color="bg-amber-500/15 text-amber-400" />
                   <div className="space-y-2">
                     {moviesLoading
                       ? Array.from({ length: 5 }).map((_, i) => (
@@ -442,7 +440,7 @@ export default function Notifications() {
                 </section>
 
                 <section>
-                  <SectionHeader icon={MonitorPlay} title="Latest TV Shows" subtitle="Newest TV series airing now" color="bg-indigo-500/15 text-indigo-400" />
+                  <SectionHeader icon={TvIcon} title="Latest TV Shows" subtitle="Newest TV series airing now" color="bg-indigo-500/15 text-indigo-400" />
                   <div className="space-y-2">
                     {tvLoading
                       ? Array.from({ length: 5 }).map((_, i) => (
@@ -471,7 +469,7 @@ export default function Notifications() {
 
               {/* New Albums */}
               <section>
-                <SectionHeader icon={Disc3} title="New Releases" subtitle={`Fresh albums dropped in ${new Date().getFullYear()}`} color="bg-green-500/15 text-green-400" badge="Spotify" />
+                <SectionHeader icon={AlbumIcon} title="New Releases" subtitle={`Fresh albums dropped in ${new Date().getFullYear()}`} color="bg-green-500/15 text-green-400" badge="Spotify" />
                 {musicError
                   ? <p className="text-gray-600 text-sm py-4">Could not load music. Check your Spotify credentials.</p>
                   : <HScroll>{albumsLoading
@@ -485,7 +483,7 @@ export default function Notifications() {
 
               {/* Top Tracks */}
               <section>
-                <SectionHeader icon={Radio} title="Top Hits 2026" subtitle="Trending songs on Spotify" color="bg-green-500/15 text-green-400" badge="Live" />
+                <SectionHeader icon={HitsIcon} title="Top Hits 2026" subtitle="Trending songs on Spotify" color="bg-green-500/15 text-green-400" badge="Live" />
                 {musicError
                   ? <p className="text-gray-600 text-sm py-4">Could not load tracks.</p>
                   : (
@@ -496,7 +494,7 @@ export default function Notifications() {
                           ? tracks.map((track, i) => <TrackRow key={track.id} track={track} index={i} />)
                           : (
                             <div className="flex flex-col items-center justify-center py-12 gap-3 text-center">
-                              <Headphones size={36} className="text-gray-700" />
+                              <HeadphonesIcon size={36} className="text-gray-700" />
                               <p className="text-gray-600 text-sm">No track data available.</p>
                               <p className="text-gray-700 text-xs">Connect your Spotify API credentials in server settings.</p>
                             </div>

@@ -1,7 +1,21 @@
 import axios from 'axios';
+import { getDesktop } from './desktop';
+
+// The media server marks the pages it serves itself (backend/src/utils/ownServerPage.ts).
+// Those always talk to that server directly: in the desktop app and on the home network,
+// nothing goes through the public address, even one saved by an earlier sign-in.
+const isOwnServer = () => !!getDesktop() || !!document.querySelector('meta[name="cineora-server"]');
+
+// The public address of this account's server, which the hosted site connects to
+export const getTunnelUrl = () => (isOwnServer() ? null : localStorage.getItem('tunnelUrl'));
+
+// The hosted site has no media API of its own ("/api" there is only sign-in and the like):
+// without a server address, or a build made for one fixed server, every page fails
+export const needsServer = () =>
+  __HOSTED__ && !isOwnServer() && !getTunnelUrl() && !/^https?:/.test(import.meta.env.VITE_API_URL || '');
 
 export const getBaseUrl = () => {
-  const tunnelUrl = localStorage.getItem('tunnelUrl');
+  const tunnelUrl = getTunnelUrl();
   if (tunnelUrl) {
     return `${tunnelUrl}/api`;
   }
@@ -10,7 +24,7 @@ export const getBaseUrl = () => {
 
 export const getStreamUrl = (mediaId: string): string => {
   const token = localStorage.getItem('token') || '';
-  const tunnelUrl = localStorage.getItem('tunnelUrl');
+  const tunnelUrl = getTunnelUrl();
   const base = tunnelUrl ? `${tunnelUrl}/api` : (import.meta.env.VITE_API_URL || '/api');
   return `${base}/stream/${mediaId}${token ? `?token=${token}` : ''}`;
 };
@@ -19,7 +33,7 @@ export const getStreamUrl = (mediaId: string): string => {
 // (see Server Settings > Transcoding). `start` is where playback begins, in seconds.
 export const getTranscodeUrl = (mediaId: string, start = 0): string => {
   const token = localStorage.getItem('token') || '';
-  const tunnelUrl = localStorage.getItem('tunnelUrl');
+  const tunnelUrl = getTunnelUrl();
   const base = tunnelUrl ? `${tunnelUrl}/api` : (import.meta.env.VITE_API_URL || '/api');
   const params = new URLSearchParams();
   if (token) params.set('token', token);
@@ -44,7 +58,7 @@ api.interceptors.request.use(
     }
     
     // Dynamically update baseURL if tunnelUrl was just set during this session
-    const tunnelUrl = localStorage.getItem('tunnelUrl');
+    const tunnelUrl = getTunnelUrl();
     // Allow public utility endpoints to bypass tunnel and hit Vercel directly
     const isPublicEndpoint = config.url && (
       config.url.includes('/auth/login') ||

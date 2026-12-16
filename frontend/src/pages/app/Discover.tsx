@@ -1,5 +1,6 @@
 import { useEffect, useState, useCallback } from 'react';
-import { Compass, Loader2 } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
+import { DiscoverIcon } from '../../components/icons';
 import { MediaCard } from '../../components/media/MediaCard';
 import { useIntersectionObserver } from '../../hooks/useIntersectionObserver';
 import api from '../../lib/api';
@@ -74,7 +75,7 @@ const Discover = () => {
   return (
     <div className="p-4 md:p-8 pb-20 overflow-y-auto h-full header-scroll-mask">
       <div className="flex items-center gap-3 md:gap-4 mb-6 md:mb-8">
-        <Compass size={32} strokeWidth={1.75} className="text-apple-blue shrink-0" aria-hidden="true" />
+        <DiscoverIcon size={32} brand className="shrink-0" />
         <div>
           <h1 className="text-2xl md:text-3xl font-bold text-white tracking-tight">Discover</h1>
           <p className="text-gray-400 text-sm mt-1">Explore what's trending worldwide</p>

@@ -12,20 +12,31 @@ import connectDB from './db';
 
 import routes from './routes';
 import { installTmdbRetry } from './utils/tmdbRetry';
-import { claimByLibraries, startHeartbeat } from './services/deviceService';
+import { claimByLibraries, publishTunnelUrl, startHeartbeat } from './services/deviceService';
+import { getJwtSecret } from './utils/jwtSecret';
+import { readOwnServerPage } from './utils/ownServerPage';
 
 installTmdbRetry();
+getJwtSecret(); // on first start, creates this server's own secret unless JWT_SECRET is set
 
 
 const app = express();
 const port = process.env.PORT || 3000;
+
+// This server's public address, empty while remote access is off. The desktop app owns the
+// tunnel and sends every change over IPC (see main.js).
+let tunnelUrl = process.env.TUNNEL_URL || '';
+process.on('message', (message: any) => {
+  if (message?.type !== 'tunnel-url') return;
+  tunnelUrl = message.url || '';
+  publishTunnelUrl(process.env.DEVICE_ID, () => tunnelUrl);
+});
 
 // Connect to Database
 connectDB().then(async () => {
   // Configured Startup Scan
   try {
     const Library = require('./models/Library').default;
-    const Device = require('./models/Device').default;
     const User = require('./models/User').default;
     const { scanLibrary } = require('./services/scannerService');
 
@@ -40,20 +51,13 @@ connectDB().then(async () => {
     }
 
     const deviceId = process.env.DEVICE_ID || 'ANY';
-    const tunnelUrl = process.env.TUNNEL_URL || '';
 
-    if (deviceId !== 'ANY' && tunnelUrl) {
-      await Device.findOneAndUpdate(
-        { deviceId },
-        { tunnelUrl, lastSeen: new Date() },
-        { upsert: true, new: true }
-      );
-      console.log(`[Discovery] Registered Device ${deviceId} at ${tunnelUrl}`);
-    }
+    // Also without a public address: that clears the one an earlier run left behind
+    await publishTunnelUrl(process.env.DEVICE_ID, () => tunnelUrl);
 
     // Claim this server for the account whose libraries it holds, and keep it marked online
     await claimByLibraries(process.env.DEVICE_ID).catch(() => { /* not critical */ });
-    startHeartbeat(process.env.DEVICE_ID);
+    startHeartbeat(process.env.DEVICE_ID, () => tunnelUrl);
 
     const deviceQuery = process.env.DEVICE_ID ? { deviceId } : {};
     const libraries = await Library.find(deviceQuery);
@@ -98,12 +102,17 @@ app.get(['/health', '/api/health'], (req: Request, res: Response) => {
   });
 });
 
-app.use(express.static(path.join(__dirname, '../../frontend/dist')));
+const webApp = path.join(__dirname, '../../frontend/dist');
+app.use(express.static(webApp, { index: false }));
 // SPA fallback: every non-API path is a client route. /media/:id is one of them
 // (the detail page), so it must not be excluded, or reloading a detail page 404s.
 app.use((req: Request, res: Response, next) => {
-  if (req.method !== 'GET' || req.path.startsWith('/api/')) return next();
-  res.sendFile(path.join(__dirname, '../../frontend/dist/index.html'));
+  if (!['GET', 'HEAD'].includes(req.method) || req.path.startsWith('/api/')) return next();
+  try {
+    res.type('html').set('Cache-Control', 'no-cache').send(readOwnServerPage(path.join(webApp, 'index.html')));
+  } catch {
+    res.status(404).send('The web app has not been built');
+  }
 });
 
 app.listen(port, () => {

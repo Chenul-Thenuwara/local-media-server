@@ -1,9 +1,12 @@
 {
   "name": "local-media-server",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Local Media Server Desktop App",
+  "author": "Chenul Dulmika Thenuwara",
+  "license": "MIT",
   "main": "main.js",
   "scripts": {
+    "test": "node --test desktop/",
     "start": "concurrently \"npm run dev:frontend\" \"wait-on tcp:5173 && electron .\"",
     "dev:backend": "cd backend && npm run dev",
     "dev:frontend": "cd frontend && npm run dev",
@@ -11,8 +14,8 @@
     "build:backend": "cd backend && npm run build",
     "build": "npm run build:frontend && npm run build:backend",
     "vercel-build": "cd frontend && npm install && npm run build",
-    "pack": "npm run build && node scripts/stage-backend.js && electron-builder --dir",
-    "dist": "npm run build && node scripts/stage-backend.js && electron-builder"
+    "pack": "npm run build && node scripts/stage-backend.js && node scripts/privacy-text.js && electron-builder --dir",
+    "dist": "npm run build && node scripts/stage-backend.js && node scripts/privacy-text.js && electron-builder"
   },
   "devDependencies": {
     "concurrently": "^8.2.2",
@@ -39,6 +42,8 @@
     },
     "files": [
       "main.js",
+      "desktop/**",
+      "!desktop/*.test.js",
       "assets/icon.png"
     ],
     "win": {
@@ -56,11 +61,24 @@
       {
         "from": "frontend/dist",
         "to": "frontend/dist"
+      },
+      {
+        "from": "build/PRIVACY.txt",
+        "to": "PRIVACY.txt"
+      },
+      {
+        "from": "LICENSE",
+        "to": "LICENSE.txt"
+      },
+      {
+        "from": "THIRD_PARTY_NOTICES.md",
+        "to": "THIRD_PARTY_NOTICES.md"
       }
     ],
     "icon": "assets/icon.png",
     "afterPack": "scripts/after-pack.js",
     "nsis": {
+      "include": "scripts/installer.nsh",
       "installerIcon": "assets/icon.ico",
       "uninstallerIcon": "assets/icon.ico",
       "installerHeaderIcon": "assets/icon.ico"

@@ -1,6 +1,5 @@
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
-import { Analytics } from '@vercel/analytics/react';
-import { SpeedInsights } from '@vercel/speed-insights/react';
+import HostedAnalytics from './components/HostedAnalytics';
 import Welcome from './pages/public/Welcome';
 
 import Login from './pages/public/Login';
@@ -8,6 +7,7 @@ import Signup from './pages/public/Signup';
 import ForgotPassword from './pages/public/ForgotPassword';
 import ResetPassword from './pages/public/ResetPassword';
 import ProtectedRoute from './components/auth/ProtectedRoute';
+import ServerRoute from './components/auth/ServerRoute';
 import AdminRoute from './components/auth/AdminRoute';
 import AppLayout from './layouts/AppLayout';
 import Home from './pages/app/Home';
@@ -46,8 +46,7 @@ import ServerLogs from './pages/admin/Logs';
 function App() {
   return (
     <Router>
-      <Analytics />
-      <SpeedInsights />
+      {__HOSTED__ && <HostedAnalytics />}
       <Routes>
         <Route path="/" element={<Welcome />} />
         <Route path="/login" element={<Login />} />
@@ -58,42 +57,44 @@ function App() {
         {/* Protected App Routes */}
         {/* Protected App Routes */}
         <Route element={<ProtectedRoute />}>
-          <Route path="/profiles" element={<ProfileSelection />} />
-          <Route element={<AppLayout />}>
-            <Route path="/home" element={<Home />} />
-            <Route path="/media/:id" element={<MovieDetail />} />
-            <Route path="/media/tmdb/:type/:id" element={<MovieDetail />} />
-            <Route path="/person/:id" element={<PersonDetail />} />
+          <Route element={<ServerRoute />}>
+            <Route path="/profiles" element={<ProfileSelection />} />
+            <Route element={<AppLayout />}>
+              <Route path="/home" element={<Home />} />
+              <Route path="/media/:id" element={<MovieDetail />} />
+              <Route path="/media/tmdb/:type/:id" element={<MovieDetail />} />
+              <Route path="/person/:id" element={<PersonDetail />} />
 
-            {/* Core */}
-            <Route path="/discover" element={<Discover />} />
-            <Route path="/google-callback" element={<GoogleCallback />} />
-            <Route path="/search" element={<Search />} />
-            <Route path="/watchlist" element={<Watchlist />} />
-            <Route path="/history" element={<History />} />
-            <Route path="/notifications" element={<Notifications />} />
-            <Route path="/ai-chat" element={<AiChat />} />
+              {/* Core */}
+              <Route path="/discover" element={<Discover />} />
+              <Route path="/google-callback" element={<GoogleCallback />} />
+              <Route path="/search" element={<Search />} />
+              <Route path="/watchlist" element={<Watchlist />} />
+              <Route path="/history" element={<History />} />
+              <Route path="/notifications" element={<Notifications />} />
+              <Route path="/ai-chat" element={<AiChat />} />
 
-            {/* Profile */}
-            <Route path="/profile/account" element={<AccountSettings />} />
-            <Route path="/profile/playback" element={<PlaybackSettings />} />
-            <Route path="/profile/devices" element={<DeviceSettings />} />
+              {/* Profile */}
+              <Route path="/profile/account" element={<AccountSettings />} />
+              <Route path="/profile/playback" element={<PlaybackSettings />} />
+              <Route path="/profile/devices" element={<DeviceSettings />} />
 
-            {/* Libraries */}
-            <Route path="/libraries/movies" element={<Movies />} />
-            <Route path="/libraries/tv" element={<TVShows />} />
-            <Route path="/libraries/music" element={<Music />} />
-            <Route path="/libraries/photos" element={<Photos />} />
+              {/* Libraries */}
+              <Route path="/libraries/movies" element={<Movies />} />
+              <Route path="/libraries/tv" element={<TVShows />} />
+              <Route path="/libraries/music" element={<Music />} />
+              <Route path="/libraries/photos" element={<Photos />} />
 
-            {/* Admin */}
-            <Route element={<AdminRoute />}>
-              <Route path="/admin" element={<Navigate to="/admin/dashboard" replace />} />
-              <Route path="/admin/dashboard" element={<AdminDashboard />} />
-              <Route path="/admin/libraries" element={<AdminLibraries />} />
-              <Route path="/admin/tools" element={<MediaTools />} />
-              <Route path="/admin/users" element={<AdminUsers />} />
-              <Route path="/admin/settings" element={<ServerSettings />} />
-              <Route path="/admin/logs" element={<ServerLogs />} />
+              {/* Admin */}
+              <Route element={<AdminRoute />}>
+                <Route path="/admin" element={<Navigate to="/admin/dashboard" replace />} />
+                <Route path="/admin/dashboard" element={<AdminDashboard />} />
+                <Route path="/admin/libraries" element={<AdminLibraries />} />
+                <Route path="/admin/tools" element={<MediaTools />} />
+                <Route path="/admin/users" element={<AdminUsers />} />
+                <Route path="/admin/settings" element={<ServerSettings />} />
+                <Route path="/admin/logs" element={<ServerLogs />} />
+              </Route>
             </Route>
           </Route>
         </Route>

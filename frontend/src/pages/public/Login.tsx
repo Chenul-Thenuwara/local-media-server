@@ -40,6 +40,8 @@ export default function Login() {
       
       if (res.data.tunnelUrl) {
         localStorage.setItem('tunnelUrl', res.data.tunnelUrl);
+      } else {
+        localStorage.removeItem('tunnelUrl'); // from an earlier sign-in
       }
       
       navigate('/profiles');

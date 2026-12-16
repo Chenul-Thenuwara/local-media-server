@@ -1,5 +1,6 @@
 import { useEffect, useState, useCallback } from 'react';
-import { RefreshCw, Shuffle, SearchCheck, Trash2, Loader2, Search, Check, Clapperboard, MonitorPlay, AlertCircle, X } from 'lucide-react';
+import { RefreshCw, SearchCheck, Trash2, Loader2, Search, Check, AlertCircle, X } from 'lucide-react';
+import { MissingIcon, MoviesIcon, RecheckIcon, RescanIcon, TvIcon, type IconType } from '../../components/icons';
 import api from '../../lib/api';
 import { adminService } from '../../services/adminService';
 import { Button } from '../../components/ui/Button';
@@ -25,7 +26,7 @@ interface TmdbResult {
 const errorText = (err: any, fallback: string) => err?.response?.data?.message || fallback;
 
 function ToolCard({ icon: Icon, title, description, action, busy, onRun, children }: {
-  icon: typeof RefreshCw;
+  icon: IconType;
   title: string;
   description: string;
   action: string;
@@ -120,7 +121,7 @@ function MatchDialog({ item, onClose, onMatched }: { item: MediaRow; onClose: ()
                 <div className="w-10 h-14 rounded-md overflow-hidden bg-white/5 shrink-0 flex items-center justify-center text-gray-500">
                   {r.posterPath
                     ? <img src={`https://image.tmdb.org/t/p/w92${r.posterPath}`} alt="" className="w-full h-full object-cover" />
-                    : r.mediaType === 'tv' ? <MonitorPlay size={16} /> : <Clapperboard size={16} />}
+                    : r.mediaType === 'tv' ? <TvIcon size={16} /> : <MoviesIcon size={16} />}
                 </div>
                 <div className="flex-1 min-w-0">
                   <p className="text-sm font-medium text-white truncate">{r.title}</p>
@@ -196,7 +197,7 @@ const MediaTools = () => {
 
       <div className="grid gap-4 md:grid-cols-2 mb-8">
         <ToolCard
-          icon={RefreshCw}
+          icon={RescanIcon}
           title="Rescan all libraries"
           description="Find new files, update details and remove entries for files that are gone."
           action="Rescan now"
@@ -204,7 +205,7 @@ const MediaTools = () => {
           onRun={() => run('rescan', adminService.refreshAllLibraries, 'Could not start the scans')}
         />
         <ToolCard
-          icon={Shuffle}
+          icon={RecheckIcon}
           title="Re-check movie / TV types"
           description="Ask TMDB again whether each file is a movie or a TV episode. Can take a while."
           action="Re-check"
@@ -212,7 +213,7 @@ const MediaTools = () => {
           onRun={() => run('reclassify', adminService.reclassifyMedia, 'Re-check failed')}
         />
         <ToolCard
-          icon={Trash2}
+          icon={MissingIcon}
           title="Deleted files"
           description="Entries whose file was moved or deleted from disk."
           action={missing ? 'Check again' : 'Check'}
@@ -270,8 +271,8 @@ const MediaTools = () => {
               {unmatched.items.map(item => (
                 <li key={item._id} className="flex items-center gap-3 py-2.5">
                   {item.type === 'tv'
-                    ? <MonitorPlay size={18} className="text-gray-500 shrink-0" aria-hidden="true" />
-                    : <Clapperboard size={18} className="text-gray-500 shrink-0" aria-hidden="true" />}
+                    ? <TvIcon size={18} className="text-gray-500 shrink-0" />
+                    : <MoviesIcon size={18} className="text-gray-500 shrink-0" />}
                   <span className="flex-1 min-w-0 text-sm text-gray-200 truncate" title={item.path}>{item.filename}</span>
                   <Button size="sm" variant="ghost" onClick={() => setMatching(item)}>Fix match</Button>
                 </li>

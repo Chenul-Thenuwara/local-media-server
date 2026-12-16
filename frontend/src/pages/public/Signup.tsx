@@ -42,12 +42,12 @@ export default function Signup() {
       localStorage.setItem('token', res.data.token);
       localStorage.setItem('user', JSON.stringify(res.data.user || res.data));
       
-      if (res.data.tunnelUrl) {
-        localStorage.setItem('tunnelUrl', res.data.tunnelUrl);
-      }
+      // A new account has no server yet, so an address saved here is from an earlier sign-in
+      localStorage.removeItem('tunnelUrl');
       
       // Same path as login: picking a profile fills in the user's role and name,
-      // which the register response doesn't fully provide (no role from the Vercel function)
+      // which the register response doesn't fully provide (no role from the Vercel function).
+      // On the hosted site ServerRoute shows how to set up a server instead.
       navigate('/profiles');
     } catch (err) {
       console.error(err);

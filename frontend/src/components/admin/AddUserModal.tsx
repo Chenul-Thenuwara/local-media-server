@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, User, Lock, Shield, Check, AlertCircle, Users } from 'lucide-react';
+import { AddProfileIcon } from '../icons';
 
 interface AddUserModalProps {
   isOpen: boolean;
@@ -77,9 +78,7 @@ const AddUserModal = ({ isOpen, onClose, onSubmit }: AddUserModalProps) => {
           {/* Header */}
           <div className="flex items-center justify-between px-6 py-5 border-b border-white/8">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-2xl bg-apple-blue/15 flex items-center justify-center">
-                <Shield size={18} className="text-apple-blue" />
-              </div>
+              <AddProfileIcon size={28} brand className="shrink-0" />
               <div>
                 <h2 className="text-base font-bold text-white leading-tight">Add Profile</h2>
                 <p className="text-xs text-gray-500 leading-none mt-0.5">Managed user on this server</p>

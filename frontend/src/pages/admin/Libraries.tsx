@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Folder, Clapperboard, MonitorPlay, Music, Plus, RefreshCw, Trash2, HardDrive, Image, X } from 'lucide-react';
+import { Plus, RefreshCw, Trash2, HardDrive, X } from 'lucide-react';
+import { FolderIcon, MoviesIcon, MusicIcon, PhotosIcon, TvIcon } from '../../components/icons';
 import { adminService } from '../../services/adminService';
 import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
@@ -82,11 +83,11 @@ const AdminLibraries = () => {
 
   const getIcon = (type: string) => {
     switch (type) {
-      case 'movie': return <Clapperboard size={32} strokeWidth={1.75} className="text-purple-400" />;
-      case 'tv': return <MonitorPlay size={32} strokeWidth={1.75} className="text-blue-400" />;
-      case 'music': return <Music size={32} className="text-green-400" />;
-      case 'photo': return <Image size={32} className="text-yellow-400" />;
-      default: return <Folder size={32} className="text-gray-400" />;
+      case 'movie': return <MoviesIcon size={32} className="text-purple-400" />;
+      case 'tv': return <TvIcon size={32} className="text-blue-400" />;
+      case 'music': return <MusicIcon size={32} className="text-green-400" />;
+      case 'photo': return <PhotosIcon size={32} className="text-yellow-400" />;
+      default: return <FolderIcon size={32} className="text-gray-400" />;
     }
   };
 
@@ -114,9 +115,7 @@ const AdminLibraries = () => {
               className="bg-[#1a1a1a] border border-white/10 rounded-2xl p-6 group hover:border-white/20 transition-colors"
             >
               <div className="flex items-start justify-between mb-4">
-                <div className="p-3 bg-white/5 rounded-xl group-hover:bg-white/10 transition-colors">
-                  {getIcon(lib.type)}
-                </div>
+                {getIcon(lib.type)}
                 <div className="flex gap-2">
                   <button
                     onClick={() => handleRefresh(lib._id)}

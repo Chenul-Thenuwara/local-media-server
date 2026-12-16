@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
-import { Users, HardDrive, Activity, Settings, Film, Database, FileText, Globe, Wrench, AlertTriangle, PlayCircle } from 'lucide-react';
+import { Globe, AlertTriangle } from 'lucide-react';
+import { GaugeIcon, LibraryIcon, LogsIcon, MoviesIcon, ProfilesIcon, ServerIcon, SettingsIcon, TidyIcon, TvIcon } from '../../components/icons';
 import { Link } from 'react-router-dom';
 import { adminService } from '../../services/adminService';
 
@@ -82,42 +83,42 @@ const AdminDashboard = () => {
           title="Total Users"
           value={stats?.users || 0}
           trend="Active"
-          icon={Users}
+          icon={ProfilesIcon}
           color="blue"
         />
         <StatCard
           title="Now Playing"
           value={stats?.activeStreams || 0}
           trend={stats?.transcoding ? `${stats.transcoding} converting` : 'Streams'}
-          icon={PlayCircle}
+          icon={TvIcon}
           color="sky"
         />
         <StatCard
           title="Storage Used"
           value={stats?.storage || "0 GB"}
           trend="Total"
-          icon={HardDrive}
+          icon={ServerIcon}
           color="purple"
         />
         <StatCard
           title="RAM Usage"
           value={`${stats?.ramUsage || 0} GB`}
           trend={`of ${stats?.ramTotal || 0} GB`}
-          icon={Activity}
+          icon={GaugeIcon}
           color="orange"
         />
         <StatCard
           title="Media Items"
           value={stats?.mediaItems || 0}
           trend={`${stats?.movies || 0} Movies, ${stats?.tvShows || 0} TV`}
-          icon={Film}
+          icon={MoviesIcon}
           color="pink"
         />
         <StatCard
           title="Libraries"
           value={stats?.libraries || 0}
           trend="Connected"
-          icon={Database}
+          icon={LibraryIcon}
           color="emerald"
         />
       </div>
@@ -131,35 +132,35 @@ const AdminDashboard = () => {
               to="/admin/users"
               title="User Management"
               description="Manage access, roles, and permissions"
-              icon={Users}
+              icon={ProfilesIcon}
               gradient="from-blue-500/20 to-cyan-500/20"
             />
             <ActionCard
               to="/admin/libraries"
               title="Media Libraries"
               description="Manage content, paths, and scans"
-              icon={Film}
+              icon={MoviesIcon}
               gradient="from-purple-500/20 to-pink-500/20"
             />
             <ActionCard
               to="/admin/settings"
               title="Server Settings"
               description="Configure network, transcoding, and system"
-              icon={Settings}
+              icon={SettingsIcon}
               gradient="from-emerald-500/20 to-green-500/20"
             />
             <ActionCard
               to="/admin/tools"
               title="Media Tools"
               description="Fix matches, rescan, clean up deleted files"
-              icon={Wrench}
+              icon={TidyIcon}
               gradient="from-sky-500/20 to-indigo-500/20"
             />
             <ActionCard
               to="/admin/logs"
               title="System Logs"
               description="View error logs and activity history"
-              icon={FileText}
+              icon={LogsIcon}
               gradient="from-orange-500/20 to-red-500/20"
             />
           </div>
@@ -173,7 +174,7 @@ const AdminDashboard = () => {
             {stats?.recentActivity?.map((activity: any, i: number) => (
               <ActivityItem
                 key={i}
-                icon={activity.type === 'movies' ? Film : Database}
+                icon={activity.type === 'movies' ? MoviesIcon : LibraryIcon}
                 color="text-green-400"
                 title={activity.title}
                 time={activity.time}

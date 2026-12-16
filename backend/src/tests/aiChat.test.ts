@@ -15,7 +15,7 @@ import {
 } from '../services/aiChatService';
 
 const USER_ID = '507f1f77bcf86cd799439011';
-const secret = process.env.JWT_SECRET || 'dev_jwt_secret_change_in_production';
+const secret = process.env.JWT_SECRET!;
 
 const sse = (...texts: string[]) =>
   Readable.from(texts.map(t => `data: ${JSON.stringify({ candidates: [{ content: { parts: [{ text: t }] } }] })}\n\n`));

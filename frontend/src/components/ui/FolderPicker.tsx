@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Folder, HardDrive, ChevronRight, CornerLeftUp } from 'lucide-react';
+import { ChevronRight, CornerLeftUp } from 'lucide-react';
+import { FolderIcon, ServerIcon } from '../icons';
 import { Button } from './Button';
 import api from '../../lib/api';
 
@@ -84,9 +85,9 @@ export function FolderPicker({ onSelect, onCancel }: FolderPickerProps) {
                   className="w-full flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-white/10 text-left group transition-colors"
                 >
                   {currentPath === '' ? (
-                    <HardDrive size={20} className="text-apple-blue" />
+                    <ServerIcon size={20} className="text-apple-blue" />
                   ) : (
-                    <Folder size={20} className="text-yellow-500" />
+                    <FolderIcon size={20} className="text-yellow-500" />
                   )}
                   <span className="flex-1 text-gray-200 group-hover:text-white truncate">{item.name}</span>
                   <ChevronRight size={16} className="text-gray-600 group-hover:text-gray-400" />

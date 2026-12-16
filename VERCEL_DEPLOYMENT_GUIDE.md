@@ -37,7 +37,7 @@ Cineora uses a **hybrid edge architecture**:
 ```
 
 1. **Vercel Cloud Edge**: Hosts the React SPA frontend and serverless API endpoints (`/api/auth/*`, `/api/health`, `/api/spotify/*`, `/api/tmdb/*`).
-2. **Device Discovery on Login**: When you sign in on Vercel, the API checks MongoDB for your desktop server's registered `tunnelUrl`.
+2. **Device Discovery on Login**: When you sign in on Vercel, the API checks MongoDB for your desktop server's registered `tunnelUrl`. There is one only while [remote access](README.md#remote-access) is turned on in the desktop app (Profile > Devices). A new account has no server yet, so after sign-up the site shows how to set one up.
 3. **Local Media Streaming**: Heavy media streaming (`/api/stream/:id`) streams directly through your desktop server's secure tunnel URL, keeping your local files on your home machine while enabling worldwide web access.
 
 ---
@@ -49,7 +49,7 @@ Configure these in your Vercel Project Settings under **Settings ➔ Environment
 | Variable Name | Required | Description | Example |
 |---|---|---|---|
 | `MONGO_URI` | **Yes** | MongoDB Atlas connection string | `mongodb+srv://<user>:<password>@cluster0.mongodb.net/cineora?retryWrites=true&w=majority` |
-| `JWT_SECRET` | **Yes** | Strong secret string for signing JWT tokens | `generate_with_openssl_rand_hex_32` |
+| `JWT_SECRET` | **Yes** | Strong secret string for signing JWT tokens. Put the same value in your media server's `.env` (`%APPDATA%\local-media-server\.env` for the desktop app), or it refuses sign-ins from the hosted site | `generate_with_openssl_rand_hex_32` |
 | `NODE_ENV` | Optional | Set runtime mode | `production` |
 | `TMDB_API_KEY` | Recommended | TMDB API v3 developer key | `your_tmdb_api_key` |
 | `SPOTIFY_CLIENT_ID` | Optional | Spotify developer app Client ID | `your_spotify_client_id` |
@@ -99,10 +99,24 @@ Configure these in your Vercel Project Settings under **Settings ➔ Environment
 
 ---
 
+## Connecting the Desktop App
+
+The hosted site finds your server through the database, so both must use the same one:
+
+1. Install the [desktop app](https://github.com/Chenul-Thenuwara/local-media-server/releases/latest) on the computer with your media and open it once.
+2. In `%APPDATA%\local-media-server\.env`, set `MONGO_URI` and `JWT_SECRET` to the same values as in Vercel. Restart the app.
+3. Sign in to the desktop app with your account and add a library. This links the computer to your account.
+4. Turn on [remote access](README.md#remote-access) in Profile > Devices.
+5. Sign in on the hosted site.
+
+Only connect people you trust this way: these two values give full access to the database and every account in it.
+
+---
+
 ## 📊 Configuring Vercel Monitoring
 
 ### 1. Web Analytics (Real-Time Visitor & Traffic Tracking)
-- The `@vercel/analytics` package has been integrated into `frontend/src/App.tsx`.
+- The `@vercel/analytics` package is used in `frontend/src/components/HostedAnalytics.tsx`, which is only included in builds made on Vercel.
 - **To view metrics:**
   1. Open your project on the [Vercel Dashboard](https://vercel.com).
   2. Navigate to the **"Analytics"** tab.
@@ -110,7 +124,7 @@ Configure these in your Vercel Project Settings under **Settings ➔ Environment
   4. You will see live visitor counts, top pages (`/home`, `/discover`, `/libraries/movies`), referrers, devices, operating systems, and countries.
 
 ### 2. Speed Insights (Core Web Vitals & Performance)
-- The `@vercel/speed-insights` package has been integrated into `frontend/src/App.tsx`.
+- The `@vercel/speed-insights` package is used in the same file.
 - **To view metrics:**
   1. Open your project on the Vercel Dashboard.
   2. Navigate to the **"Speed Insights"** tab.

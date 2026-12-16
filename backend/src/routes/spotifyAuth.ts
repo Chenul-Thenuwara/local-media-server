@@ -3,16 +3,15 @@ import axios from 'axios';
 import jwt from 'jsonwebtoken';
 import { protect } from '../middleware/authMiddleware';
 import User from '../models/User';
+import { getAppAddress, getSpotifyRedirectUri } from '../utils/appAddress';
+import { getJwtSecret } from '../utils/jwtSecret';
 import { getUserIdFromPayload } from '../utils/tokenPayload';
 
 const router = Router();
 
 const CLIENT_ID = process.env.SPOTIFY_CLIENT_ID!;
 const CLIENT_SECRET = process.env.SPOTIFY_CLIENT_SECRET!;
-const PORT = process.env.PORT || 3000;
-const FRONTEND_URL = process.env.FRONTEND_URL || 'http://localhost:5173';
-const REDIRECT_URI = process.env.SPOTIFY_REDIRECT_URI || `http://localhost:${PORT}/api/spotify/auth/callback`;
-const FRONTEND_MUSIC = `${FRONTEND_URL}/libraries/music`;
+const musicPage = (result: string) => `${getAppAddress()}/libraries/music?spotify=${result}`;
 
 const SCOPES = [
   'streaming',
@@ -34,23 +33,22 @@ router.get('/login', (req: Request, res: Response) => {
   // Identify the user now, then put a short-lived token holding only the user id
   // into the OAuth state. The state travels through Spotify and the browser URL,
   // so it must not be the user's long-lived login token.
-  const jwtSecret = process.env.JWT_SECRET || 'dev_jwt_secret_change_in_production';
   let userId: string | undefined;
   try {
-    userId = getUserIdFromPayload(jwt.verify(lmsToken, jwtSecret));
+    userId = getUserIdFromPayload(jwt.verify(lmsToken, getJwtSecret()));
   } catch {
     return res.status(401).json({ error: 'Invalid or expired token' });
   }
   if (!userId) return res.status(401).json({ error: 'Invalid token' });
 
-  const stateToken = jwt.sign({ id: userId }, jwtSecret, { expiresIn: '10m' });
+  const stateToken = jwt.sign({ id: userId }, getJwtSecret(), { expiresIn: '10m' });
   const state = Buffer.from(JSON.stringify({ t: stateToken })).toString('base64url');
 
   const params = new URLSearchParams({
     response_type: 'code',
     client_id: CLIENT_ID,
     scope: SCOPES,
-    redirect_uri: REDIRECT_URI,
+    redirect_uri: getSpotifyRedirectUri(),
     state,
   });
 
@@ -63,11 +61,11 @@ router.get('/callback', async (req: Request, res: Response) => {
   const { code, state, error } = req.query;
 
   if (error) {
-    return res.redirect(`${FRONTEND_MUSIC}?spotify=denied`);
+    return res.redirect(musicPage('denied'));
   }
 
   if (!code || !state) {
-    return res.redirect(`${FRONTEND_MUSIC}?spotify=error`);
+    return res.redirect(musicPage('error'));
   }
 
   try {
@@ -76,10 +74,9 @@ router.get('/callback', async (req: Request, res: Response) => {
     const lmsToken = decoded.t as string;
 
     // Verify LMS JWT to get userId
-    const jwtSecret = process.env.JWT_SECRET || 'dev_jwt_secret_change_in_production';
-    const userId = getUserIdFromPayload(jwt.verify(lmsToken, jwtSecret));
+    const userId = getUserIdFromPayload(jwt.verify(lmsToken, getJwtSecret()));
     if (!userId) {
-      return res.redirect(`${FRONTEND_MUSIC}?spotify=error`);
+      return res.redirect(musicPage('error'));
     }
 
     // Exchange Spotify code for tokens
@@ -88,7 +85,7 @@ router.get('/callback', async (req: Request, res: Response) => {
       new URLSearchParams({
         grant_type: 'authorization_code',
         code: code as string,
-        redirect_uri: REDIRECT_URI,
+        redirect_uri: getSpotifyRedirectUri(),
       }),
       {
         headers: {
@@ -108,10 +105,10 @@ router.get('/callback', async (req: Request, res: Response) => {
       spotifyTokenExpiry: expiry,
     });
 
-    res.redirect(`${FRONTEND_MUSIC}?spotify=connected`);
+    res.redirect(musicPage('connected'));
   } catch (err) {
     console.error('[Spotify Auth] Callback error:', err);
-    res.redirect(`${FRONTEND_MUSIC}?spotify=error`);
+    res.redirect(musicPage('error'));
   }
 });
 

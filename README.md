@@ -1,557 +1,268 @@
-# 🎬 Cineora — Local Media Server
+<p align="center">
+  <img src="frontend/public/logo.svg" width="112" alt="Cineora logo">
+</p>
 
-> A self-hosted, cross-platform desktop media hub built on the MERN stack and packaged as an Electron application. Cineora lets you stream your local movies, TV shows, music, and photos from a single beautiful interface — enriched with live metadata from TMDB and Spotify.
+<h1 align="center">Cineora</h1>
 
-[![CI](https://github.com/Chenul-Thenuwara/local-media-server/actions/workflows/ci.yml/badge.svg)](https://github.com/Chenul-Thenuwara/local-media-server/actions/workflows/ci.yml)
-![Node.js](https://img.shields.io/badge/Node.js-20.x-green)
-![Electron](https://img.shields.io/badge/Electron-28-blue)
-![React](https://img.shields.io/badge/React-19-61DAFB)
-![MongoDB](https://img.shields.io/badge/MongoDB-8-47A248)
-![TypeScript](https://img.shields.io/badge/TypeScript-5.9-3178C6)
-![License](https://img.shields.io/badge/license-ISC-lightgrey)
+<p align="center">
+  <b>Your movies, shows, music and photos, streamed from your own computer.</b><br>
+  Free and open source. No subscription, no ads, and your files stay on your own drives.
+</p>
 
----
+<p align="center">
+  <a href="https://github.com/Chenul-Thenuwara/local-media-server/releases/latest"><img src="https://img.shields.io/github/v/release/Chenul-Thenuwara/local-media-server?label=Download&color=7B61FF" alt="Latest release"></a>
+  <a href="https://github.com/Chenul-Thenuwara/local-media-server/actions/workflows/ci.yml"><img src="https://github.com/Chenul-Thenuwara/local-media-server/actions/workflows/ci.yml/badge.svg" alt="CI status"></a>
+  <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-2E9BFF" alt="Windows 10 and 11">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-E04CF5" alt="MIT license"></a>
+</p>
 
-## 📋 Table of Contents
+<p align="center">
+  <a href="#install">Install</a> ·
+  <a href="#what-you-can-do-with-it">Features</a> ·
+  <a href="#settings-and-api-keys">API keys</a> ·
+  <a href="#questions">Questions</a> ·
+  <a href="docs/DEVELOPMENT.md">Develop</a>
+</p>
 
-- [Overview](#-overview)
-- [Features](#-features)
-- [Architecture](#-architecture)
-- [Tech Stack](#-tech-stack)
-- [Project Structure](#-project-structure)
-- [Prerequisites](#-prerequisites)
-- [Getting Started](#-getting-started)
-- [Environment Variables](#-environment-variables)
-- [Available Scripts](#-available-scripts)
-- [API Reference](#-api-reference)
-- [CI/CD Pipeline](#-cicd-pipeline)
-- [Building for Production](#-building-for-production)
-- [Docker Setup](#-docker-setup)
-- [Contributing](#-contributing)
+<img src="docs/screenshots/home.webp" alt="Cineora's Home page with a featured movie and recently added titles">
 
----
+<p align="center"><sub>Every picture here is the real app running on a sample library. Titles, posters and album covers belong to their owners (<a href="#credits">credits</a>).</sub></p>
 
-## 🌟 Overview
+## What is Cineora?
 
-Cineora is a **desktop application** that runs a full MERN (MongoDB, Express, React, Node.js) stack locally on your machine. When launched, the Electron shell:
+Cineora turns a folder full of video, music and photo files into something that looks and works like a streaming service, except that you own everything in it.
 
-1. Generates a unique persistent **device ID**
-2. Opens a **localtunnel** to make your server reachable from other devices
-3. Spawns the **Express/Node.js backend** (passing the device ID and tunnel URL)
-4. Loads the **React/Vite frontend** in the Electron window
+Install it on a Windows PC, point it at your folders, and it works out what each file is. `Dune Part Two (2024).mkv` becomes a page with a poster, a synopsis and the cast. `Breaking Bad - S01E03.mkv` becomes episode 3 of a show, in the right place. You can then watch on that PC, or on any phone, tablet or laptop on your home network, in a web browser.
 
-Your local media folders are automatically scanned on startup. Files are matched against TMDB and Spotify for rich metadata (posters, ratings, episode guides, album art) and stored in MongoDB.
+## Why you might want it
 
----
+- **You already have the files.** Ripped discs, home videos, downloads and old music are hard to enjoy as a list of file names.
+- **Streaming catalogues change.** What is on your own drive stays there.
+- **It is private.** There is no Cineora account and no company in the middle. Your library lives in your own database. See [what is sent where](PRIVACY.md).
+- **Everyone gets their own profile,** with their own watchlist and history. You choose which libraries each person can see.
+- **It plays awkward files.** Video a browser can't play, such as HEVC, or DTS and AC3 sound, is converted while you watch.
 
-## ✨ Features
+## What you can do with it
 
-### 🎥 Video
-- Stream **movies and TV series** from local storage
-- Smart filename parsing detects season/episode numbers (`S01E02`, `1x02`, `E01` formats)
-- TMDB-enriched episode guide with season selector, air dates, and synopses
-- **4K / HDR / audio codec** badges read from file via FFprobe
-- Full-screen video player with seek, volume, and keyboard controls
+### Watch movies and shows
 
-### 📺 TV Shows
-- Per-show episode list sourced from TMDB
-- Local file matching by `seasonNumber` / `episodeNumber` stored in DB
-- "Available" indicator on episodes you actually own
-- Season-level poster and cast carousel
+Posters, descriptions, cast and episode guides are filled in from your file names. Labels show which files are 4K, HDR or surround sound, and episodes you own are marked as available.
 
-### 🎵 Music
-- Local music library with **Spotify enrichment** (album art, duration, genres)
-- Expandable full-screen music player (Apple Music-style)
-- Mini-player with progress bar while navigating the app
-- Spotify Web Playback SDK integration for premium accounts
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/movies.webp" alt="Movie library with posters"></td>
+    <td width="50%"><img src="docs/screenshots/movie-detail.webp" alt="Interstellar page with 4K, HDR and 5.1 labels, synopsis and cast"></td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/episodes.webp" alt="Episode list for a season, with owned episodes marked Available"></td>
+    <td><img src="docs/screenshots/player.webp" alt="Video player with controls"></td>
+  </tr>
+</table>
 
-### 📷 Photos
-- Browse and view local photo collections
-- Touch/swipe support for photo carousel navigation
-- Google Photos integration (OAuth)
+The player remembers where you stopped, offers the next episode, and works from the keyboard:
 
-### 🔍 Discover / What's New
-- **Trending movies & top-rated TV** pulled from TMDB
-- **New Spotify album releases** and top tracks
-- Tab-based Movies vs Music view with live refresh
-
-### 🤖 AI Chat
-- Ask questions about any movie, TV show, or music
-- Context-aware media recommendations
-
-### 👥 Multi-User & Admin
-- JWT-authenticated multi-user accounts with role separation (`admin` / `user`)
-- Profile selection screen on launch
-- Admin dashboard: system stats, library management, user management
-- Per-device library scoping via `DEVICE_ID`
-
-### ⌚ Watch History & Watchlist
-- Automatic watch history tracking per user
-- Bookmark titles to a personal watchlist
-
----
-
-## 🏗 Architecture
-
-```
-┌─────────────────────────────────────────┐
-│              Electron Shell             │
-│  ┌─────────────┐   ┌─────────────────┐  │
-│  │  main.js    │   │  BrowserWindow  │  │
-│  │  (Node.js)  │──▶│  React Frontend │  │
-│  └──────┬──────┘   └─────────────────┘  │
-│         │ spawns                         │
-│  ┌──────▼──────────────────────────┐    │
-│  │     Express Backend  :3000      │    │
-│  │  ┌──────────────────────────┐   │    │
-│  │  │  REST API  /api/*        │   │    │
-│  │  │  Scanner Service         │   │    │
-│  │  │  TMDB / Spotify Service  │   │    │
-│  │  │  Stream Controller       │   │    │
-│  │  └──────────┬───────────────┘   │    │
-│  └─────────────┼───────────────────┘    │
-└───────────────-┼────────────────────────┘
-                 │
-        ┌────────▼────────┐
-        │    MongoDB      │
-        │  localhost:27017│
-        └─────────────────┘
-```
-
-The frontend talks to the backend exclusively via `http://localhost:3000/api`. In production (packaged), the backend also serves the frontend's static `dist/` folder.
-
----
-
-## 🛠 Tech Stack
-
-| Layer | Technology |
+| Key | Does |
 |---|---|
-| **Desktop Shell** | Electron 28 |
-| **Frontend** | React 19, TypeScript, Vite 7, Tailwind CSS 3 |
-| **Animations** | Framer Motion 12 |
-| **Icons** | Lucide React |
-| **Routing** | React Router DOM v7 |
-| **Backend** | Node.js 20, Express 5, TypeScript |
-| **Database** | MongoDB 8, Mongoose 9 |
-| **Auth** | JWT (jsonwebtoken), bcryptjs |
-| **Media Processing** | FFmpeg (fluent-ffmpeg, ffprobe-static) |
-| **Metadata APIs** | TMDB API, Spotify Web API |
-| **Music Playback** | Spotify Web Playback SDK |
-| **Photos** | Google Photos API (OAuth 2.0) |
-| **Tunneling** | localtunnel (remote access) |
-| **Testing (BE)** | Jest, ts-jest, Supertest |
-| **Testing (FE)** | Vitest, Testing Library |
-| **CI/CD** | GitHub Actions |
-| **Packaging** | electron-builder (NSIS installer for Windows) |
+| <kbd>Space</kbd> or <kbd>K</kbd> | Play or pause |
+| <kbd>←</kbd> <kbd>→</kbd> | Skip back or forward (10 seconds, or your own choice) |
+| <kbd>↑</kbd> <kbd>↓</kbd> | Volume |
+| <kbd>M</kbd> / <kbd>F</kbd> / <kbd>Esc</kbd> | Mute / full screen / close |
 
----
+### Listen to your music
 
-## 📁 Project Structure
+Play your own MP3, FLAC, AAC, OGG and other files, and keep them playing while you browse. Name files `Artist - Title.mp3` and Cineora fills in both. Album covers come from Spotify, [if you add its keys](#optional-extras).
 
-```
-local-media-server/
-├── main.js                    # Electron entry point
-├── package.json               # Root: Electron + electron-builder config
-├── docker-compose.yml         # Docker dev environment
-│
-├── backend/                   # Express + TypeScript API server
-│   ├── src/
-│   │   ├── controllers/       # Route handler logic
-│   │   │   ├── mediaController.ts
-│   │   │   ├── streamController.ts
-│   │   │   ├── authController.ts
-│   │   │   ├── adminController.ts
-│   │   │   ├── historyController.ts
-│   │   │   └── ...
-│   │   ├── models/            # Mongoose schemas
-│   │   │   ├── Media.ts       # Movie/TV/Music/Photo documents
-│   │   │   ├── User.ts
-│   │   │   ├── Library.ts
-│   │   │   └── ...
-│   │   ├── routes/            # Express routers
-│   │   ├── services/
-│   │   │   ├── scannerService.ts   # File system scanner + FFprobe
-│   │   │   ├── tmdbService.ts      # TMDB metadata fetcher
-│   │   │   └── spotifyService.ts   # Spotify enrichment
-│   │   ├── middleware/
-│   │   │   └── authMiddleware.ts   # JWT protect middleware
-│   │   ├── tests/
-│   │   │   └── health.test.ts
-│   │   └── index.ts           # App entry, DB connect, startup scan
-│   └── package.json
-│
-├── frontend/                  # React + Vite SPA
-│   ├── src/
-│   │   ├── pages/
-│   │   │   ├── app/           # Authenticated pages
-│   │   │   │   ├── Home.tsx
-│   │   │   │   ├── MovieDetail.tsx
-│   │   │   │   ├── Search.tsx
-│   │   │   │   ├── Notifications.tsx  # What's New (TMDB + Spotify)
-│   │   │   │   ├── AiChat.tsx
-│   │   │   │   ├── Watchlist.tsx
-│   │   │   │   ├── History.tsx
-│   │   │   │   ├── GooglePhotos.tsx
-│   │   │   │   └── libraries/  # Movies, TV, Music library views
-│   │   │   ├── admin/          # Admin dashboard pages
-│   │   │   └── public/         # Login, Register, Welcome
-│   │   ├── components/
-│   │   │   ├── media/          # MediaCard, SeasonView, CastCarousel, etc.
-│   │   │   ├── player/         # VideoPlayer, MusicPlayer
-│   │   │   └── ui/             # Button, Badge, shared UI primitives
-│   │   ├── hooks/
-│   │   │   └── useSpotifyPlayer.ts
-│   │   ├── layouts/
-│   │   │   └── AppLayout.tsx   # Sidebar navigation
-│   │   └── lib/
-│   │       └── api.ts          # Axios instance
-│   └── package.json
-│
-├── .github/
-│   └── workflows/
-│       └── ci.yml             # GitHub Actions CI pipeline
-│
-└── media/                     # Default local media directory
+<img src="docs/screenshots/music.webp" alt="Music library with Bohemian Rhapsody playing">
+
+### Browse your photos
+
+Every picture in a folder, in one grid. Open one to zoom, download it, or swipe to the next.
+
+<img src="docs/screenshots/photos.webp" alt="Photo library grid">
+
+### Find something to watch
+
+See what is trending, search your library and TMDB together, or describe your mood to the AI chat.
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/whats-new.webp" alt="What's New page with trending movies and top rated shows"></td>
+    <td width="50%"><img src="docs/screenshots/ai-chat.webp" alt="AI Chat recommending films similar to Interstellar and Arrival"></td>
+  </tr>
+</table>
+
+### Share it with your household
+
+Give everyone a profile, with a PIN if you like. The admin pages show what is stored and playing, and let you rescan, fix wrong matches and read the logs.
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/profiles.webp" alt="Who's watching? profile picker"></td>
+    <td width="50%"><img src="docs/screenshots/dashboard.webp" alt="Admin dashboard"></td>
+  </tr>
+</table>
+
+### Use it on your phone
+
+<table>
+  <tr>
+    <td width="25%"><img src="docs/screenshots/phone-home.webp" alt="Home on a phone"></td>
+    <td width="25%"><img src="docs/screenshots/phone-movie-detail.webp" alt="Movie page on a phone"></td>
+    <td width="25%"><img src="docs/screenshots/phone-music-player.webp" alt="Music player on a phone"></td>
+    <td width="25%"><img src="docs/screenshots/phone-photos.webp" alt="Photos on a phone"></td>
+  </tr>
+</table>
+
+## Install
+
+You need a PC with **Windows 10 or 11**. On a Mac or Linux, or to change the code, [run it from source](docs/DEVELOPMENT.md#run-it-from-source).
+
+**1. Install MongoDB.** Cineora keeps its library in this free database. Download [MongoDB Community Server](https://www.mongodb.com/try/download/community) and keep the default options, so it starts with Windows.
+
+**2. Install Cineora.** Download `Cineora-Setup` from the [latest release](https://github.com/Chenul-Thenuwara/local-media-server/releases/latest) and run it. It appears in the Start menu as **Local Media Server**.
+
+> [!NOTE]
+> The installer is not signed yet, so Windows may say it "protected your PC". If you downloaded it from the link above, choose **More info**, then **Run anyway**. The release page lists its SHA-256 checksum if you want to check the file first.
+
+**3. Add a free TMDB key,** which is where posters and descriptions come from. Open the app once, then close it. Get a key at [themoviedb.org](https://www.themoviedb.org/settings/api), and open the settings file:
+
+```powershell
+notepad "$env:APPDATA\local-media-server\.env"
 ```
 
----
+Remove the `# ` in front of `TMDB_API_KEY=`, paste your key after the `=`, save, and open the app again.
 
-## ✅ Prerequisites
+> [!IMPORTANT]
+> **Already using 1.0.0? Please update.** That version signs people in with a secret that is published in this repository, and opens a public address every time it starts. Newer versions make their own secret and ask you first. Run the new installer over the old one: your library and settings stay, and everyone signs in once more.
 
-Before you begin, make sure you have installed:
+**4. Sign up and add a folder.** The first account you create is the admin. Choose a folder, give it a name, and Cineora starts scanning.
 
-- **Node.js** v20.x or higher — [nodejs.org](https://nodejs.org)
-- **npm** v10+
-- **MongoDB** running locally on port `27017` (or use Docker)
-- **Git**
+**5. Watch on another device.** On the same network, open the address shown at the top of the **Admin Panel**, such as `http://192.168.1.20:3000`, in a browser.
 
-### Optional (for full feature support)
-- **TMDB API Key** — [themoviedb.org/settings/api](https://www.themoviedb.org/settings/api) (free)
-- **Spotify Developer App** — [developer.spotify.com](https://developer.spotify.com/dashboard) (for music features)
-- **Google OAuth Credentials** — for Google Photos integration
+### Name your files so they are recognised
 
----
-
-## 🚀 Getting Started
-
-### 1. Clone the repository
-
-```bash
-git clone https://github.com/Chenul-Thenuwara/local-media-server.git
-cd local-media-server
-```
-
-### 2. Install all dependencies
-
-```bash
-# Root (Electron)
-npm install
-
-# Backend
-cd backend && npm install && cd ..
-
-# Frontend
-cd frontend && npm install && cd ..
-```
-
-### 3. Configure environment variables
-
-```bash
-cp backend/.env.example backend/.env
-```
-
-Edit `backend/.env` with your API keys (see [Environment Variables](#-environment-variables) below).
-
-### 4. Start MongoDB
-
-```bash
-# Option A: Docker (recommended)
-docker run -d -p 27017:27017 --name mongo mongo:latest
-
-# Option B: If MongoDB is installed locally, it starts automatically
-```
-
-### 5. Run the application (development)
-
-```bash
-# From the project root — starts frontend (Vite), backend (ts-node), and Electron together
-npm start
-```
-
-This runs:
-- **Frontend** dev server at `http://localhost:5173` (Vite HMR)
-- **Backend** API server at `http://localhost:3000`
-- **Electron** window loading from Vite
-
-> On first launch, the backend will scan all registered library folders and populate MongoDB.
-
----
-
-## 🔐 Environment Variables
-
-Create `backend/.env` with the following keys:
-
-```env
-# ─── Server ───────────────────────────────────────────
-PORT=3000
-
-# ─── Database ─────────────────────────────────────────
-MONGO_URI=mongodb://localhost:27017/lms
-
-# ─── Authentication ───────────────────────────────────
-JWT_SECRET=your_super_secret_jwt_key_here
-
-# ─── TMDB (Movie/TV Metadata) ─────────────────────────
-TMDB_API_KEY=your_tmdb_api_key_here
-
-# ─── Spotify ──────────────────────────────────────────
-SPOTIFY_CLIENT_ID=your_spotify_client_id
-SPOTIFY_CLIENT_SECRET=your_spotify_client_secret
-SPOTIFY_REDIRECT_URI=http://localhost:3000/api/spotify/auth/callback
-
-# ─── Google Photos (Optional) ─────────────────────────
-GOOGLE_CLIENT_ID=your_google_oauth_client_id
-GOOGLE_CLIENT_SECRET=your_google_oauth_client_secret
-GOOGLE_REDIRECT_URI=http://localhost:3000/api/google-photos/callback
-
-# ─── Device (auto-set by Electron, leave blank for dev) ─
-DEVICE_ID=
-TUNNEL_URL=
-```
-
-### Obtaining API Keys
-
-| Service | Where to get it |
+| Kind | Good names |
 |---|---|
-| **TMDB** | [themoviedb.org/settings/api](https://www.themoviedb.org/settings/api) — free, instant |
-| **Spotify** | [developer.spotify.com/dashboard](https://developer.spotify.com/dashboard) — create an app, copy Client ID & Secret |
-| **Google** | [console.cloud.google.com](https://console.cloud.google.com) — enable Photos Library API, create OAuth credentials |
+| Movies | `Inception (2010).mkv` |
+| Shows | `Breaking Bad - S01E03.mkv`, `Breaking Bad 1x03.mkv` |
+| Music | `Queen - Bohemian Rhapsody.mp3` |
 
----
+If something is matched to the wrong title, fix it in **Admin Panel > Media Tools**.
 
-## 📜 Available Scripts
-
-### Root
-
-| Command | Description |
-|---|---|
-| `npm start` | Start Electron app in dev mode (frontend + backend + Electron) |
-| `npm run dev:frontend` | Start only the Vite dev server |
-| `npm run dev:backend` | Start only the Express backend with nodemon |
-| `npm run build` | Build both frontend and backend for production |
-| `npm run pack` | Build + package into unpacked Electron app |
-| `npm run dist` | Build + create distributable installer (NSIS on Windows) |
-
-### Backend (`cd backend`)
-
-| Command | Description |
-|---|---|
-| `npm run dev` | Start with nodemon (auto-restart on file changes) |
-| `npm run build` | Compile TypeScript → `dist/` |
-| `npm test` | Run Jest test suite |
-
-### Frontend (`cd frontend`)
-
-| Command | Description |
-|---|---|
-| `npm run dev` | Start Vite dev server |
-| `npm run build` | Type-check + build production bundle |
-| `npm run lint` | Run ESLint |
-| `npm test` | Run Vitest test suite |
-| `npm run preview` | Preview production build locally |
-
----
-
-## 🌐 API Reference
-
-All endpoints are prefixed with `/api`. JWT token required for protected routes (send as `Authorization: Bearer <token>`).
-
-### Auth
-| Method | Endpoint | Description |
-|---|---|---|
-| `POST` | `/api/auth/register` | Create new user account |
-| `POST` | `/api/auth/login` | Login, returns JWT token |
-
-### Media
-| Method | Endpoint | Description |
-|---|---|---|
-| `GET` | `/api/media` | List all media (filterable by `?type=movie\|tv\|music\|photo`) |
-| `GET` | `/api/media/recent` | Recently added media |
-| `GET` | `/api/media/tv/:tmdbId/episodes` | All local episodes for a TV show |
-| `GET` | `/api/media/:id` | Single media item by MongoDB ID |
-
-### Streaming
-| Method | Endpoint | Description |
-|---|---|---|
-| `GET` | `/api/stream/:id` | Stream a media file (supports Range requests) |
-
-### Libraries
-| Method | Endpoint | Description |
-|---|---|---|
-| `GET` | `/api/libraries` | List all user libraries |
-| `POST` | `/api/libraries` | Add a new library folder |
-| `DELETE` | `/api/libraries/:id` | Remove a library |
-
-### TMDB
-| Method | Endpoint | Description |
-|---|---|---|
-| `GET` | `/api/tmdb/trending` | Trending movies |
-| `GET` | `/api/tmdb/search` | Search movies/TV (`?type=movie\|tv&orderBy=...`) |
-| `GET` | `/api/tmdb/movie/:id` | Movie detail + credits |
-| `GET` | `/api/tmdb/tv/:id` | TV show detail + seasons |
-| `GET` | `/api/tmdb/tv/:id/season/:num` | Season episode list |
-
-### Spotify
-| Method | Endpoint | Description |
-|---|---|---|
-| `GET` | `/api/spotify/new-releases` | New album releases |
-| `GET` | `/api/spotify/search` | Search tracks/albums (`?q=...&type=track`) |
-| `GET` | `/api/spotify/auth/login` | Begin OAuth flow |
-| `GET` | `/api/spotify/auth/callback` | OAuth callback |
-
-### Watchlist & History
-| Method | Endpoint | Description |
-|---|---|---|
-| `GET` | `/api/watchlist` | Get user's watchlist |
-| `POST` | `/api/watchlist` | Add item to watchlist |
-| `DELETE` | `/api/watchlist/:id` | Remove from watchlist |
-| `GET` | `/api/history` | Watch history |
-| `POST` | `/api/history` | Record a watch event |
-
-### Admin (admin role required)
-| Method | Endpoint | Description |
-|---|---|---|
-| `GET` | `/api/admin/stats` | System stats (users, media counts, storage) |
-| `GET` | `/api/admin/users` | List all users |
-| `POST` | `/api/admin/scan` | Trigger manual library scan |
-
----
-
-## 🔄 CI/CD Pipeline
-
-The project uses **GitHub Actions** with two parallel jobs that run on every push or pull request to `main` or `development`.
-
-```yaml
-# .github/workflows/ci.yml
-Frontend Job:
-  - npm ci
-  - npm run lint     # ESLint strict checking
-  - npm test         # Vitest unit tests
-  - npm run build    # tsc + Vite production build
-
-Backend Job:
-  services:
-    - MongoDB (mongo:latest container)
-  steps:
-  - npm ci
-  - npm run build    # TypeScript compilation
-  - npm test         # Jest + Supertest integration tests
-```
-
-Both jobs run on **Node.js 20.x** on `ubuntu-latest`. The backend job spins up a live MongoDB service container so integration tests run against a real database.
-
----
-
-## 📦 Building for Production
-
-### Windows Installer (NSIS)
-
-```bash
-# From the project root
-npm run dist
-```
-
-This will:
-1. Compile the TypeScript backend → `backend/dist/`
-2. Build the React frontend → `frontend/dist/`
-3. Package everything with `electron-builder` into `dist/`
-4. Output a Windows NSIS installer: `dist/Local Media Server Setup x.x.x.exe`
-
-The installer bundles:
-- The Electron shell
-- Compiled backend (`backend/dist/`)
-- Built frontend (`frontend/dist/`)
-- All backend `node_modules`
-
-> **Note:** The `backend/.env` file is copied into the packaged app as `resources/.env`. Make sure it contains your production API keys before building.
-
-### Unpacked (for testing)
-
-```bash
-npm run pack
-```
-
-Outputs an unpacked app directory in `dist/` without creating an installer.
-
----
-
-## 🐳 Docker Setup
-
-A `docker-compose.yml` is provided for running the backend and MongoDB in containers during development.
-
-```bash
-# Start MongoDB + Backend + Frontend in Docker
-docker compose up
-
-# Or just MongoDB (recommended for local dev)
-docker compose up mongodb
-```
-
-Services:
-| Service | Port | Description |
-|---|---|---|
-| `mongodb` | `27017` | MongoDB with persistent volume |
-| `backend` | `3000` | Express API server |
-| `frontend` | `5173` | Vite dev server |
-
-> The Docker setup mounts your entire `C:\` drive at `/media/c` inside the container, so the backend can scan Windows media folders.
-
----
-
-## 🗺 How Media Scanning Works
-
-On startup (and on-demand via Admin → Scan), the `scannerService` recursively walks all registered library folders:
-
-1. **Detects file type** by extension (video / music / photo)
-2. **For video files**: detects `movie` vs `tv` using filename patterns (`S01E02`, `1x02`, `E01`)
-3. **Extracts technical metadata** via FFprobe (resolution, codec, HDR, audio channels)
-4. **Fetches TMDB metadata**: strips quality tags from the filename and searches TMDB `/search/multi`
-5. **For TV episodes**: parses and stores `seasonNumber` + `episodeNumber` in MongoDB
-6. **For music**: searches Spotify for track/album art and duration
-7. Saves everything to MongoDB under the user's library
-
-Supported formats:
-
-| Type | Extensions |
+| Type | File formats |
 |---|---|
 | Video | `.mp4` `.mkv` `.avi` `.mov` `.webm` `.m4v` `.flv` |
 | Music | `.mp3` `.flac` `.aac` `.m4a` `.ogg` `.wav` `.wma` `.opus` |
 | Photo | `.jpg` `.jpeg` `.png` `.gif` `.webp` `.heic` `.bmp` |
 
----
+## Settings and API keys
 
-## 🤝 Contributing
+The installed app reads `%APPDATA%\local-media-server\.env`. From source, it is `backend/.env` ([example](backend/.env.example)). Restart the app after changing it.
 
-1. Fork the repository
-2. Create a feature branch: `git checkout -b feature/your-feature`
-3. Make your changes and ensure all checks pass:
+| Setting | Needed? | What it does |
+|---|---|---|
+| `TMDB_API_KEY` | Recommended | Posters, descriptions, cast, episodes, trending. [Get one, free](https://www.themoviedb.org/settings/api) |
+| `MONGO_URI` | Only to change it | Your database. Default: `mongodb://127.0.0.1:27017/lms` |
+| `JWT_SECRET` | Optional | See [sign-in secret](#sign-in-secret) |
+
+### Optional extras
+
+These need keys of your own. Everything else works without them.
+
+| Extra | Settings | Good to know |
+|---|---|---|
+| **AI chat** | `GEMINI_API_KEY` | [Get a key](https://aistudio.google.com/apikey) from Google AI Studio |
+| **Spotify:** album covers, search, new releases, playback | `SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET` | Spotify [requires Premium](https://developer.spotify.com/documentation/web-api/tutorials/february-2026-migration-guide) on the account that owns the keys. In its [dashboard](https://developer.spotify.com/dashboard), add the redirect URI `http://127.0.0.1:3000/api/spotify/auth/callback` |
+| **Google Photos** | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | In the [Google Cloud console](https://console.cloud.google.com), enable the Photos Picker API and add the redirect URI `http://localhost:3000/google-callback` (from source: `http://localhost:5173/google-callback`) |
+| **"Forgot password" emails** | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM`, `APP_URL` | Works with Gmail and an app password |
+
+### Sign-in secret
+
+`JWT_SECRET` signs the tokens that keep people signed in. Anyone who knows it can sign in as any user, so there is no built-in default.
+
+- **Not set:** the server creates a random secret the first time it starts and keeps it in `jwt-secret.txt`, next to its `.env`: `%APPDATA%\local-media-server` for the installed app, `backend/` in development. Keep the file private. Deleting it signs everyone out.
+- **Set:** your value is used and the file is ignored. Set it if you also [host the web app](VERCEL_DEPLOYMENT_GUIDE.md): both must have the same `JWT_SECRET`, or the hosted copy's sign-ins won't work on your server. Generate one with `openssl rand -hex 32`.
+
+Up to 1.0.0, a server without `JWT_SECRET` used a default that is public in this repository. After upgrading such a server, everyone has to sign in once more.
+
+## Remote access
+
+Remote access gives the computer running Cineora a public `*.loca.lt` address through [localtunnel](https://github.com/localtunnel/localtunnel). You need it to sign in on a hosted copy of the web app, or to watch away from home. Your own computer and home network work without it.
+
+- **It is off until you turn it on.** The installer asks. If it was installed silently, the app asks on first launch.
+- **Change it** in the desktop app under **Profile > Devices**. It takes effect immediately.
+- **While it is off**, the app makes no connection to localtunnel and clears the saved address from the database, so the hosted site doesn't send anyone to a dead address.
+- **Upgrading from 1.0.0**, which always had it on: you are asked the same question, and it stays off until you answer.
+
+The choice is stored in `%APPDATA%\local-media-server\remote-access.json`. Anyone who has the address can reach your sign-in page, so use strong passwords. To sign in on a hosted copy, give the app and the hosted copy the same [`JWT_SECRET`](#sign-in-secret). See the [privacy policy](PRIVACY.md) for what is sent.
+
+You can also host the web app yourself: see the [Vercel guide](VERCEL_DEPLOYMENT_GUIDE.md).
+
+## Questions
+
+<details>
+<summary><b>Does it come with movies or music?</b></summary>
+
+No. Cineora plays files you already have. It does not include, find or download any.
+</details>
+
+<details>
+<summary><b>Does it upload my files?</b></summary>
+
+No. They stay in your folders. Cineora does look titles up on TMDB, using your file names, to find posters and descriptions. The [privacy policy](PRIVACY.md) lists everything it sends.
+</details>
+
+<details>
+<summary><b>There are no posters, or titles are just file names.</b></summary>
+
+Check that `TMDB_API_KEY` is set and that you restarted the app. Then use **Admin Panel > Media Tools > Rescan all libraries**.
+</details>
+
+<details>
+<summary><b>Nothing loads, or I can't sign up.</b></summary>
+
+The app usually can't reach MongoDB. Open **Services** in Windows, check that **MongoDB Server** is running, then restart Cineora.
+</details>
+
+<details>
+<summary><b>My phone can't open the address.</b></summary>
+
+Both devices must be on the same network. If Windows asked about the firewall when you first opened the app, it has to be allowed on private networks.
+</details>
+
+<details>
+<summary><b>Is there a Mac or Linux version?</b></summary>
+
+There is no installer, but you can [run it from source](docs/DEVELOPMENT.md#run-it-from-source).
+</details>
+
+## Develop and contribute
+
+Cineora is an Electron app around an Express and MongoDB server with a React interface, written in TypeScript. The [developer guide](docs/DEVELOPMENT.md) covers the architecture, running from source, tests, the API and building the installer.
+
+1. Fork the repository and create a branch from `development`.
+2. Make your change, and check it:
    ```bash
    cd frontend && npm run lint && npm test && npm run build
    cd ../backend && npm run build && npm test
    ```
-4. Commit using a clear message: `git commit -m "feat: add your feature"`
-5. Push and open a Pull Request against `development`
+3. Open a pull request against `development`. `main` holds released versions.
 
-### Branch Strategy
-- `main` — stable, production-ready releases
-- `development` — active development, all PRs target this branch
+Found a bug or have an idea? [Open an issue](https://github.com/Chenul-Thenuwara/local-media-server/issues).
 
----
+## Code signing policy
 
-## 📄 License
+Releases are not code-signed yet. See the [code signing policy](CODE_SIGNING_POLICY.md) for the current status, team roles and what will be signed, and the [privacy policy](PRIVACY.md) for what the app stores and sends.
 
-This project is licensed under the **ISC License**.
+## Credits
 
----
+- Movie and TV details and images come from [TMDB](https://www.themoviedb.org). This product uses the TMDB API but is not endorsed or certified by TMDB.
+- The sample library in the screenshots was set up for this page. Its album covers and song details come from the iTunes Search API. Movie, show and music artwork belongs to its respective owners and is shown only to demonstrate the app.
+- The sample photos are from [Unsplash](https://unsplash.com), through [Lorem Picsum](https://picsum.photos).
+- The video player shows *Big Buck Bunny*, © Blender Foundation, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/).
 
-<p align="center">Built with ❤️ for PUSL3190 — University of Plymouth / NSBM Green University</p>
+## License
+
+Cineora is licensed under the [MIT License](LICENSE). The Windows installer also contains FFmpeg (GPL-3.0) and other open source components under their own licenses: see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+<p align="center"><sub>Built for PUSL3190, University of Plymouth / NSBM Green University</sub></p>

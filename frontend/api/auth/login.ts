@@ -30,11 +30,14 @@ interface IDevice extends mongoose.Document {
 
 const DeviceSchema = new mongoose.Schema({
   deviceId: { type: String, required: true, unique: true },
-  tunnelUrl: { type: String, required: true },
+  tunnelUrl: { type: String, default: '' },
   ownerId: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
   lastSeen: { type: Date },
 });
 const Device = mongoose.models.Device || mongoose.model<IDevice>('Device', DeviceSchema);
+
+// A server has a public address only while its owner has remote access turned on
+const REACHABLE = { tunnelUrl: { $nin: [null, ''] } };
 
 const connectDB = async () => {
   if (mongoose.connections[0].readyState) return;
@@ -71,16 +74,16 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     // This account's own server only. The old fallback ("the most recently active device")
     // could send one account to another account's server.
     const ownerId = user.managedBy || user._id;
-    let device = await Device.findOne({ ownerId }).sort({ lastSeen: -1 });
+    let device = await Device.findOne({ ownerId, ...REACHABLE }).sort({ lastSeen: -1 });
     if (!device) {
       // Not claimed yet (older installs): a server that holds this account's libraries
       const deviceIds = await mongoose.connection.collection('libraries')
         .distinct('deviceId', { userId: ownerId, deviceId: { $ne: null } });
-      if (deviceIds.length) device = await Device.findOne({ deviceId: { $in: deviceIds } }).sort({ lastSeen: -1 });
+      if (deviceIds.length) device = await Device.findOne({ deviceId: { $in: deviceIds }, ...REACHABLE }).sort({ lastSeen: -1 });
     }
 
     if (!device || !device.tunnelUrl) {
-      return res.status(404).json({ message: 'No active media servers found for your account. Please start your Desktop app.' });
+      return res.status(404).json({ message: "Can't reach your media server. On the computer with your media, open the desktop app (install it first if you haven't) and turn on remote access in Profile > Devices." });
     }
 
     // Generate standard token used by frontend

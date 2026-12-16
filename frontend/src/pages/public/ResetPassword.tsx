@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { ShieldCheck } from 'lucide-react';
+import { SecuredIcon } from '../../components/icons';
 import AuthLayout from '../../layouts/AuthLayout';
 import { Input } from '../../components/ui/Input';
 import { Button } from '../../components/ui/Button';
@@ -41,7 +41,7 @@ export default function ResetPassword() {
         </p>
       ) : done ? (
         <div role="status" className="text-center space-y-5">
-          <ShieldCheck size={40} strokeWidth={1.5} className="mx-auto text-green-400" aria-hidden="true" />
+          <SecuredIcon size={56} brand className="mx-auto" />
           <p className="text-gray-300">Your password has been updated.</p>
           <Link to="/login"><Button className="w-full" size="lg">Sign in</Button></Link>
         </div>

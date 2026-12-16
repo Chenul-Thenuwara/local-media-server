@@ -1,11 +1,11 @@
 import { NavLink } from 'react-router-dom';
-import { UserRound, MonitorPlay, MonitorSmartphone } from 'lucide-react';
+import { DevicesIcon, ProfileIcon, TvIcon } from '../icons';
 import { cn } from '../../lib/utils';
 
 const TABS = [
-  { to: '/profile/account', label: 'Account', icon: UserRound },
-  { to: '/profile/playback', label: 'Playback', icon: MonitorPlay },
-  { to: '/profile/devices', label: 'Devices', icon: MonitorSmartphone },
+  { to: '/profile/account', label: 'Account', icon: ProfileIcon },
+  { to: '/profile/playback', label: 'Playback', icon: TvIcon },
+  { to: '/profile/devices', label: 'Devices', icon: DevicesIcon },
 ];
 
 // Switches between the profile pages (they had no links to each other)

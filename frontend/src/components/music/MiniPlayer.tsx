@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect, createContext, useContext } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Play, Pause, SkipBack, SkipForward, Volume2, VolumeX, Music2, X, ChevronDown, ExternalLink } from 'lucide-react';
+import { Play, Pause, SkipBack, SkipForward, Volume2, VolumeX, X, ChevronDown, ExternalLink } from 'lucide-react';
+import { MusicIcon } from '../icons';
 import { useSpotifyAuth } from '../../hooks/useSpotifyAuth';
 import { useSpotifyPlayer } from '../../hooks/useSpotifyPlayer';
 
@@ -214,7 +215,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
                   <img src={currentTrack.albumArt} alt={currentTrack.album} className="w-full h-full object-cover" />
                 ) : (
                   <div className="w-full h-full flex items-center justify-center">
-                    <Music2 size={20} className="text-gray-400" />
+                    <MusicIcon size={20} className="text-gray-400" />
                   </div>
                 )}
                 {/* Hover expand icon */}
@@ -335,7 +336,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
                   <img src={currentTrack.albumArt} alt={currentTrack.album} className="w-full h-full object-cover" />
                 ) : (
                   <div className="w-full h-full flex items-center justify-center">
-                    <Music2 size={80} className="text-gray-600" />
+                    <MusicIcon size={80} className="text-gray-600" />
                   </div>
                 )}
               </motion.div>
